@@ -424,3 +424,12 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
  .logIcon{width:34px;height:34px;padding:7px}
  .logItem>button{padding:9px}
 }
+
+.energyGuide{grid-column:1/-1;background:#17191a;border:1px solid #373a3b;border-radius:14px;padding:14px;font-size:14px;line-height:1.5;color:#d4d6d7;min-width:0}
+.energyGuide strong,.energyGuide summary{color:#c3fa58}
+.energyGuide summary{cursor:pointer;padding:10px 0 2px;font-weight:600}
+.energyGuide details{margin-top:10px;border-top:1px solid #373a3b}
+.energyGuide details p{font-size:inherit;line-height:inherit;margin:10px 0}
+.energySteps{margin-top:14px;display:grid;gap:6px}
+.energySteps div{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.energySteps b{color:#fff}

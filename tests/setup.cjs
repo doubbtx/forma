@@ -16,6 +16,7 @@ let day=(new Date().getDay()+6)%7
 for(let [i,x] of [...f().elements.week].entries())x.checked=i===day
 f().elements.running[day].checked=true;next();assert(d.querySelector('#setupError').textContent);f().elements.running[day].checked=false
 next()
+set('act',2);assert(d.querySelector('.activityHint').textContent.includes('1,55'));set('act',0)
 set('age',29);set('kg',80);set('cm',180);set('sex','1');set('exclude','ryby, mleko')
 next();d.querySelector('#backStep').click();assert.equal(f().elements.kg.value,'80');next();next()
 let state=()=>JSON.parse(w.localStorage.forma)
@@ -36,3 +37,16 @@ w=env('{}');d=w.document;assert(f());set('mode','split');next();next();set('meth
 w=env();d=w.document;click('Pomiń i użyj');w=env(w.localStorage.forma);d=w.document;assert(!f())
 console.log('Existing data, manual goal, template and skip OK')
 process.exit(0)
+
+{
+ const win=env(),doc=win.document
+ doc.querySelector('#leaveSetup').click()
+ win.calculator()
+ const form=doc.querySelector('#calc')
+ for(const [key,value] of Object.entries({age:29,sex:1,cm:180,kg:80,target:2,act:2}))form.elements[key].value=value
+ form.elements.act.dispatchEvent(new win.Event('change'))
+ assert(doc.querySelector('.activityHint').textContent.includes('Umiarkowana'))
+ form.requestSubmit()
+ assert(doc.querySelector('#estimate').textContent.includes('2767 kcal'))
+ assert(doc.querySelector('#estimate').textContent.includes('2961 kcal'))
+}

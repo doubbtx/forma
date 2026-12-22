@@ -256,6 +256,40 @@ let log,remaining,offset=0,veggie=!!db.veggie,choices=[]
 const macros=x=>`B ${x[2]??'–'} g · T ${x[3]??'–'} g · W ${x[4]??'–'} g`,
 nutrients=items=>[1,2,3,4].map(j=>items.reduce((s,[i,g])=>s+products[i][j]*g/100,0)).map((v,i)=>i?round(v*10)/10:round(v))
 function add(row){db.dailyGoals[today()]=db.goal;(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano do dziennika')}
+const activityLevels=[
+ ['Siedząca',1.2,'Większość dnia siedzisz, mało chodzisz i rzadko ćwiczysz.'],
+ ['Lekka',1.375,'Pracujesz głównie na siedząco i regularnie spacerujesz lub robisz 1–3 lekkie treningi w tygodniu.'],
+ ['Umiarkowana',1.55,'Przykładowy tydzień to 3 treningi siłowe, codzienne spacery i czasem spokojny bieg. Podobny poziom może dać praca w ruchu i mniej treningów.'],
+ ['Duża',1.725,'Dużo ruszasz się w pracy i regularnie trenujesz lub intensywnie ćwiczysz przez większość dni tygodnia.']
+]
+function activityHint(i){
+ const [name,factor,hint]=activityLevels[i]
+ return `<strong>${name} · ×${factor.toLocaleString('pl-PL')}</strong><div>${hint}</div>`
+}
+function activityGuide(i=0){
+ return `<div class="energyGuide wide"><div aria-live="polite" class=activityHint>${activityHint(i)}</div>
+ <details><summary>Jak wybrać poziom i skąd te kalorie?</summary>
+ <p>Weź pod uwagę typowy tydzień, w tym pracę, spacery, czas i intensywność ćwiczeń. Uwzględnij tylko biegi, które zwykle robisz. Przykłady są orientacyjne.</p>
+ <p>Wybrany mnożnik obejmuje cały ruch. FORMA nie odczytuje kroków ani nie dolicza osobno treningów z planu.</p>
+ <p>Wzór Mifflina–St Jeora szacuje wydatek w spoczynku w kcal na dobę.</p>
+ <div>10 × waga (kg) + 6,25 × wzrost (cm) − 5 × wiek (lata). Dla kobiet odejmujemy 161, dla mężczyzn dodajemy 5.</div>
+ <p>Wynik mnożymy przez współczynnik aktywności, aby oszacować kalorie na utrzymanie wagi. Przy redukcji odejmujemy 10%, a na masie dodajemy 7%.</p></details></div>`
+}
+function bindActivity(form){
+ const select=form.elements.act
+ select.onchange=()=>form.querySelector('.activityHint').innerHTML=activityHint(select.value)
+}
+function energyEstimate(p){
+ const base=10*p.kg+6.25*p.cm-5*p.age+(+p.sex?5:-161)
+ const [name,factor]=activityLevels[p.act]
+ const maintenance=round(base*factor)
+ const goal=round(maintenance*[1,.9,1.07][p.target])
+ return {base,name,factor,maintenance,goal}
+}
+function energySteps(p){
+ const {base,name,factor,maintenance}=energyEstimate(p)
+ return `<div class="energyGuide energySteps"><div>W spoczynku <b>${base.toLocaleString('pl-PL')} kcal</b></div><div>${name} aktywność <b>×${factor.toLocaleString('pl-PL')}</b></div><div>Utrzymanie <b>${maintenance} kcal</b></div><div>Cel <b>${['Utrzymanie','Redukcja −10%','Masa +7%'][p.target]}</b></div></div>`
+}
 function calculator(){
 let p=db.person||{}
 popup('Zapotrzebowanie',`<p>Szacunek dla zdrowych dorosłych według wzoru Mifflina–St Jeora. Nie stosuj w ciąży ani podczas karmienia.</p><form class=fields id=calc>
@@ -263,13 +297,14 @@ ${selectBox('sex','Płeć do wzoru',['Kobieta','Mężczyzna'],p.sex)}
 ${field('age','Wiek',p.age,18,100)}
 ${field('kg','Waga (kg)',p.kg,35,300,.1)}
 ${field('cm','Wzrost (cm)',p.cm,130,230)}
-${selectBox('act','Aktywność',['Siedząca','Lekka','Umiarkowana','Duża'],p.act??1)}
+${selectBox('act','Aktywność',activityLevels.map(x=>x[0]),p.act??1)}
 ${selectBox('target','Cel',['Utrzymanie','Redukcja −10%','Masa +7%'],p.target)}
-<button class=on>Oblicz</button></form><div id=estimate></div>`)
+${activityGuide(p.act??1)}<button class=on>Oblicz</button></form><div id=estimate></div>`)
+bindActivity(calc)
 calc.oninput=()=>estimate.innerHTML=''
-calc.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(e.target)),base=10*p.kg+6.25*p.cm-5*p.age+(+p.sex?5:-161),maintenance=round(base*[1.2,1.375,1.55,1.725][p.act]),goal=round(maintenance*[1,.9,1.07][p.target])
+calc.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(e.target)),{goal}=energyEstimate(p)
 if(goal<1400||(+p.target===1&&p.kg/(p.cm/100)**2<18.5)){estimate.innerText='Dla tych danych skonsultuj cel z dietetykiem.';return}
-estimate.innerHTML=`<p>Utrzymanie · ${maintenance} kcal</p><h3>Twój cel · ${goal} kcal</h3><p>To punkt wyjścia. Obserwuj samopoczucie i trend wagi.</p><button id=applyGoal class=on>Zastosuj cel</button>`
+estimate.innerHTML=`${energySteps(p)}<h3>Twój cel · ${goal} kcal</h3><p>To punkt wyjścia. Obserwuj samopoczucie i trend wagi.</p><button id=applyGoal class=on>Zastosuj cel</button>`
 applyGoal.onclick=()=>{db.goal=goal;db.dailyGoals[today()]=db.goal;db.person=p;save();modal.close();render()}}}
 function food(){
 let date=new Date().toLocaleDateString('pl-PL');log=db.food[date]??=[]
@@ -869,10 +904,7 @@ function enterApp(){
  render()
  if(scanRequested)scanBox();else checkDay()
 }
-function energyGoal(p){
- let base=10*p.kg+6.25*p.cm-5*p.age+(+p.sex?5:-161)
- return round(round(base*[1.2,1.375,1.55,1.725][p.act])*[1,.9,1.07][p.target])
-}
+function energyGoal(p){return energyEstimate(p).goal}
 function configure(){
  const fresh=!!db.setupPending, training=db.personal?{}:db.prefs||{}
  const p={aim:'0',level:'0',gear:'0',length:'1',days:[1,3,5],...training,
@@ -898,13 +930,13 @@ function configure(){
  }else if(step===2){
  body=`<label class=wide>Cel kalorii<select name=method><option value=auto>Oblicz na podstawie moich danych</option><option value=manual>Wpiszę własny cel</option><option value=keep>${fresh?'Ustawię później · tymczasowo 2000 kcal':'Zachowaj obecny cel'}</option></select></label>
  <div id=automatic class="wide fields"><small class=wide>Szacunek dla zdrowych dorosłych. W ciąży lub podczas karmienia wybierz własny cel ustalony ze specjalistą.</small>
- ${option('sex','Płeć do wzoru',['Kobieta','Mężczyzna'])}${field('age','Wiek',p.age,18,100)}${field('kg','Waga (kg)',p.kg,35,300,.1)}${field('cm','Wzrost (cm)',p.cm,130,230)}${option('act','Aktywność',['Siedząca','Lekka','Umiarkowana','Duża'])}${option('target','Cel',['Utrzymanie','Redukcja −10%','Masa +7%'])}</div>
+ ${option('sex','Płeć do wzoru',['Kobieta','Mężczyzna'])}${field('age','Wiek',p.age,18,100)}${field('kg','Waga (kg)',p.kg,35,300,.1)}${field('cm','Wzrost (cm)',p.cm,130,230)}${option('act','Aktywność',activityLevels.map(x=>x[0]))}${option('target','Cel',['Utrzymanie','Redukcja −10%','Masa +7%'])}${activityGuide(p.act)}</div>
  <div class=wide id=manualGoal>${field('manual','Dzienny cel kcal',p.manual,1)}</div>
  <div class=wide>${option('diet','Pomysły na obiady',['Wszystkie','Wegetariańskie'])}</div>
  <label class=wide>Co pomijać w przepisach? (opcjonalnie)<input name=exclude type=text placeholder="np. ryby, cebula"></label>`
  }else{
  let c=goal()
- body=`<div class=wide>${agenda()}<div class=cue><strong>${c} kcal dziennie</strong><p>Białko ${round(c*.25/4)} g · tłuszcze ${round(c*.3/9)} g · węglowodany ${round(c*.45/4)} g</p></div>
+ body=`<div class=wide>${agenda()}<div class=cue><strong>${c} kcal dziennie</strong>${p.method==='auto'?energySteps(p):''}<p>Białko ${round(c*.25/4)} g · tłuszcze ${round(c*.3/9)} g · węglowodany ${round(c*.45/4)} g</p></div>
  <p>${p.diet==='1'?'Obiady wegetariańskie':'Wszystkie obiady'} · ${p.avoid.trim()?'Pomiń: '+esc(p.avoid):'Bez wykluczeń'}</p>
  <small>${p.method==='auto'?'Zapiszemy też dzisiejszy pomiar wagi. ':''}${!fresh&&p.mode!=='keep'?'Nowy plan zastąpi wybrany harmonogram. Rozpoczęty trening zachowa swoją kolejność. ':''}Ustawienia zmienisz w zakładce Dzisiaj.</small></div>`
  }
@@ -920,6 +952,7 @@ function configure(){
  el.mode.onchange()
  }
  if(step===2){
+ bindActivity(f)
  el.exclude.value=p.avoid;el.method.value=p.method
  el.method.onchange=()=>{show('automatic',el.method.value==='auto');show('manualGoal',el.method.value==='manual')}
  el.method.onchange()
