@@ -1,0 +1,9 @@
+{
+  "name":"forma",
+  "private":true,
+  "scripts":{
+    "test":"cd web && node ../tests/setup.cjs && node ../tests/daily.cjs && node ../tests/progress.cjs",
+    "sync:ios":"python3 scripts/sync-ios.py"
+  },
+  "devDependencies":{"jsdom":"24.1.3"}
+}

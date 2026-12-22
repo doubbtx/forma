@@ -22,14 +22,14 @@ Pompki tyłem|Ławka|1|Oprzyj dłonie na krawędzi stabilnej ławki. Prowadź bi
 Spięcia brzucha|Bez sprzętu|0|Połóż się na plecach i zegnij kolana. Z wydechem unieś łopatki, zbliżając żebra do miednicy. Powoli opuść bez ciągnięcia za szyję.
 Deska|Bez sprzętu|0|Oprzyj przedramiona pod barkami i palce stóp na podłodze. Napnij brzuch i pośladki, utrzymuj prostą linię ciała i oddychaj równomiernie.
 Odwrotne spięcia brzucha|Bez sprzętu|1|Połóż się na plecach, unieś ugięte nogi. Podwiń miednicę, delikatnie odrywając biodra od podłoża. Powoli wróć bez zamachu.`.split('\n').map(x=>x.split('|'))
-const groups=['Wszystkie','Klatka piersiowa','Plecy','Nogi','Barki','Ramiona','Brzuch'],days=['Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota','Niedziela'],icon=n=>'<i data-lucide="'+n+'"></i>',icons=()=>lucide.createIcons(),group=i=>i>=60?[5,5,5,1,1,1,1,2,2,3,3,3,4,4,4,6,6][i-60]:i>=27?[3,2,3,3,3,2,5,5,2,3,4,6,4,3,4,5,1,1,2,2,2,3,3,3,4,2,5,5,5,6,6,6,6][i-27]:i>=24?(i===26?2:3):i<9?1:2+Math.floor((i-9)/3),db=JSON.parse(localStorage.forma||'{"likes":[],"plan":[],"food":{},"goal":2000}'),save=()=>localStorage.forma=JSON.stringify(db),unit=i=>i===22?'sek.':'powt.',esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;'),options=d=>days.map((x,j)=>`<option value="${j}" ${j===d?'selected':''}>${x}</option>`).join('')
-let page=0,g=1,q='',day=(new Date().getDay()+6)%7,timer
+const groups=['Wszystkie','Klatka piersiowa','Plecy','Nogi','Barki','Ramiona','Brzuch'],days=['Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota','Niedziela'],icon=n=>'<i data-lucide="'+n+'"></i>',icons=()=>lucide.createIcons(),group=i=>i>=60?[5,5,5,1,1,1,1,2,2,3,3,3,4,4,4,6,6][i-60]:i>=27?[3,2,3,3,3,2,5,5,2,3,4,6,4,3,4,5,1,1,2,2,2,3,3,3,4,2,5,5,5,6,6,6,6][i-27]:i>=24?(i===26?2:3):i<9?1:2+Math.floor((i-9)/3),db={likes:[],plan:[],food:{},goal:2000,...JSON.parse(localStorage.forma||"{}")},save=()=>localStorage.forma=JSON.stringify(db),unit=i=>i===22?'sek.':'powt.',esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;'),options=d=>days.map((x,j)=>`<option value="${j}" ${j===d?'selected':''}>${x}</option>`).join('')
+let page=5,g=1,q='',day=(new Date().getDay()+6)%7,timer
 function msg(t){toast.innerText=t;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,2400)}
 function go(n){selectedPart='';page=n;q='';g=n===3?0:1;render();scrollTo(0,0)}
 function render(){
-tabs.innerHTML=['Atlas ćwiczeń','Mój plan','Odżywianie','Postępy'].map((x,i)=>`<button class="${page===(i===3?4:i)?'active':''}" onclick="go(${i===3?4:i})">${icon(['dumbbell','calendar-days','apple','chart-no-axes-combined'][i])}${x}</button>`).join('')
+tabs.innerHTML=[[5,'Dzisiaj','sun'],[0,'Atlas','dumbbell'],[1,'Mój plan','calendar-days'],[2,'Odżywianie','apple'],[4,'Postępy','chart-no-axes-combined']].map(([id,title,symbol])=>`<button class="${page===id?'active':''}" onclick="go(${id})">${icon(symbol)}${title}</button>`).join('')
 fav.innerHTML=icon('heart');fav.classList.toggle('liked',page===3)
-if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
+if(page===5){if(app.dataset)app.dataset.workDate=today();todayPage()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
 app.innerHTML=`<div class="top line"><div><h1>${page?'Ulubione':'Atlas'} <span>ćwiczeń${page?'':' '}</span></h1><p>Wybierz partię mięśniową i dodaj ćwiczenia do swojego planu.</p></div><label>${icon('search')}<input type=search placeholder="Szukaj ćwiczenia..." oninput="q=this.value;selectedPart='';g=0;list()"></label></div><div class="row filters" id=filters></div><div id=results></div><footer>Zdjęcia ćwiczeń · <a href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a></footer>`.replace('Ulubione <span>ćwiczeń','Ulubione <span>ćwiczenia');list()}
 icons()}
 function muscleArt(j){
@@ -75,6 +75,8 @@ aims=['Sylwetka i mięśnie','Siła','Wytrzymałość','Ogólna sprawność'],re
 let draft,prefs
 function plan(){
 basePlan();weekHeader()
+if(day===weekday())app.querySelector('.top').insertAdjacentHTML('afterend','<button class="on launchToday" onclick="go(5)">Dzisiaj · '+(workoutFor()?'Otwórz trening':'Przejdź do treningu')+'</button>')
+if(!db.personal&&db.runDays?.includes(day))app.querySelector('.filters').insertAdjacentHTML('afterend','<p>Opcjonalny spokojny bieg · 15–25 min. Możesz go zapisać w zakładce Dzisiaj.</p>')
 if(db.tip&&!db.personal)app.querySelector('.filters').insertAdjacentHTML('afterend',`<p>${db.tip}</p>`)
 if(db.plan.some(x=>x.d===day))app.insertAdjacentHTML('beforeend','<button class=on onclick="record()">Zapisz wykonany trening</button>')
 }
@@ -117,14 +119,129 @@ db.plan=replace?draft:db.plan.concat(draft);db.prefs=prefs;db.tip=aims[prefs.aim
 function record(){
 let xs=db.plan.filter(x=>x.d===day)
 popup('Zakończ trening',`<p>Plan na dzień „${days[day]}”. Zaznacz wykonane ćwiczenia i popraw liczbę serii.</p><form id=done><input type=date name=date required max="${today()}" value="${today()}">${xs.map((x,j)=>`<div class="line checks" style="width:100%"><label><input type=checkbox name=c${j} checked>${data[x.i][0]}</label><div><input aria-label="Serie" type=number min=1 max=100 required name=s${j} value=${x.s}> serii</div></div>`).join('')}<button class=on>Zapisz w postępach</button></form>`)
-done.onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),sets=xs.reduce((s,x,j)=>s+(f.has('c'+j)?+f.get('s'+j):0),0);if(!sets)return alert('Wybierz wykonane ćwiczenia.');db.sessions.push([f.get('date'),sets]);save();modal.close();go(4)}}
-function plot(rows,u){
-if(!rows.length)return '<p>Brak pomiarów</p>'
-let vs=rows.map(x=>+x[1]),min=Math.min(...vs),max=Math.max(...vs),pts=vs.map((v,i)=>[10+i*480/(vs.length-1||1),112-(v-min)*94/(max-min||1)])
-return `<p>${rows[0][0]} — ${rows.at(-1)[0]} · zakres ${min}–${max} ${u}</p><svg class=plot viewBox="0 0 500 130" preserveAspectRatio="none"><polyline points="${pts.join(' ')}" fill="none" stroke="#c2f957" stroke-width="3"/>${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="5" fill="#c2f957"><title>${rows[i].join(' · ')}</title></circle>`).join('')}</svg>`}
+done.onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),sets=xs.reduce((s,x,j)=>s+(f.has('c'+j)?+f.get('s'+j):0),0);if(!sets)return alert('Wybierz wykonane ćwiczenia.');if(guidedRow(f.get('date'))>=0&&!confirm('Ten dzień ma już trening zapisany seriami. Dodać kolejny, osobny trening?'))return;db.sessions.push([f.get('date'),sets]);save();modal.close();go(4)}}
+let spanDays=30,historyKind='all',historyLimit=10,selectedWeight='',progressRows=[]
+const dayNum=d=>Date.parse(d+'T00:00:00Z')/86400000
+const shortDay=d=>d.slice(8)+'.'+d.slice(5,7)
+const kgText=n=>n.toLocaleString('pl-PL',{minimumFractionDigits:1,maximumFractionDigits:1})+' kg'
+const sessionSum=xs=>xs.reduce((sum,x)=>sum+x.value,0)
+function progressData(){
+ const end=today()
+ let all=[...Object.entries(db.weights).map(([date,value])=>({date,value:+value,kind:'weight'})),...['sessions','runs'].flatMap(kind=>db[kind].map(([date,value],id)=>({date,value:+value,kind,id})))].filter(x=>x.date<=end).sort((a,b)=>a.date.localeCompare(b.date))
+ const start=spanDays?shiftDate(end,1-spanDays):all[0]?.date||end
+ const rows=all.filter(x=>x.date>=start)
+ const weights=rows.filter(x=>x.kind==='weight'),gym=rows.filter(x=>x.kind==='sessions'),runs=rows.filter(x=>x.kind==='runs')
+ return {start,end,rows,weights,gym,sessions:gym,runs,active:new Set([...gym,...runs].map(x=>x.date)).size}
+}
+function selectSpan(n){spanDays=n;selectedWeight='';historyLimit=10;render()}
+function weightPlot({weights,start,end}){
+ if(!weights.length)return `<div class="blankPlot">${icon('scale')}<h3>Brak pomiarów w tym okresie</h3><small>Dodaj wagę lub wybierz dłuższy okres.</small></div>`
+ const values=weights.map(w=>w.value),low=Math.min(...values),high=Math.max(...values)
+ const step=Math.max(.5,Math.ceil((high-low)*5)/10)
+ const middle=round((low+high)*5)/10,top=middle+step*2
+ const duration=dayNum(end)-dayNum(start)
+ const points=weights.map(({date,value})=>[duration?(dayNum(date)-dayNum(start))/duration*100:50,(top-value)*25/step])
+ let idx=weights.findIndex(x=>x.date===selectedWeight)
+ if(idx<0)idx=weights.length-1
+ let path=points.map(([x,y])=>x+','+y).join(' ')
+ let labels=[...new Set([0,1,2,3,4].map(i=>shiftDate(start,round(duration*i/4))))]
+ return `<div class=weightRead><strong id=reading aria-live=polite>${kgText(values[idx])}</strong><small id=readDate>${dayKey(weights[idx].date)}</small></div>
+ <div class=timeline>
+ ${[0,1,2,3,4].map(i=>`<div class=scaleLine style="top:${i*25}%"><span>${(top-step*i).toFixed(1).replace('.',',')}</span></div>`).join('')}
+ <svg aria-hidden=true viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id=limeArea x2="0" y2="1"><stop stop-color="#c2f957" stop-opacity=".28"/><stop offset="1" stop-color="#c2f957" stop-opacity=".01"/></linearGradient></defs>
+ <polygon points="${points[0][0]},100 ${path} ${points.at(-1)[0]},100" fill="url(#limeArea)"/>
+ <polyline points="${path}" fill="none" stroke="#c2f957" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+ ${points.map(([x,y],j)=>`<i class="weighPoint ${idx===j?'chosen':''}" style="left:${x}%;top:${y}%"></i>`).join('')}
+ <div id=weightTouch></div>
+ <div class=axis>${labels.map(d=>`<span>${shortDay(d)}</span>`).join('')}</div></div>
+ <div class=plotControls><button aria-label="Poprzedni pomiar" id=previousWeight>‹</button><small>${weights.length===1?'Dodaj kolejny pomiar, aby zobaczyć trend.':'Dotknij wykresu, aby wybrać pomiar.'}</small><button aria-label="Następny pomiar" id=nextWeight>›</button></div>`
+}
+function linkWeightChart({weights,start,end}){
+ if(!weights.length)return
+ const track=document.getElementById('weightTouch')
+ if(!track)return
+ const dots=track.parentElement.querySelectorAll('.weighPoint')
+ const prev=document.getElementById('previousWeight'),next=document.getElementById('nextWeight')
+ let i=weights.findIndex(x=>x.date===selectedWeight)
+ function choose(index){
+ i=index;selectedWeight=weights[i].date
+ dots.forEach((dot,j)=>dot.classList.toggle('chosen',j===i))
+ document.getElementById('reading').textContent=kgText(weights[i].value)
+ document.getElementById('readDate').textContent=dayKey(selectedWeight)
+ prev.disabled=i===0;next.disabled=i===weights.length-1
+ }
+ choose(i<0?weights.length-1:i)
+ prev.onclick=()=>choose(i-1);next.onclick=()=>choose(i+1)
+ function point(e){
+ const rect=track.getBoundingClientRect()
+ const t=dayNum(start)+(e.clientX-rect.left)/rect.width*(dayNum(end)-dayNum(start))
+ choose(weights.reduce((best,w,j)=>Math.abs(dayNum(w.date)-t)<Math.abs(dayNum(weights[best].date)-t)?j:best,0))
+ }
+ track.onpointerdown=e=>{track.setPointerCapture?.(e.pointerId);point(e)}
+ track.onpointermove=e=>{if(e.buttons===1)point(e)}
+}
+function sportChart(data,kind){
+ const gym=kind==='sessions',rows=data[kind],total=sessionSum(rows)
+ const len=dayNum(data.end)-dayNum(data.start)+1
+ const width=Math.ceil(len/7)
+ const bins=Array.from({length:Math.ceil(len/width)},(_,i)=>{
+ const start=shiftDate(data.start,i*width),end=shiftDate(start,Math.min(width,len-i*width)-1)
+ return {start,end,value:sessionSum(rows.filter(r=>r.date>=start&&r.date<=end))}
+ })
+ const peak=Math.max(1,...bins.map(b=>b.value))
+ const avg=rows.length?(total/rows.length).toLocaleString('pl-PL',{maximumFractionDigits:1}):'—'
+ const unit=gym?'serii':'min'
+ return `<section class="box sports ${kind}"><div class=line><h3>${icon(gym?'dumbbell':'footprints')}${gym?'Trening siłowy':'Bieganie'}</h3><small>${gym?'Treningi':'Biegi'} · ${rows.length}</small></div>
+ <div class=sportTotal>${total} <small>${unit}</small></div>
+ <div class=histogram>${bins.map(b=>`<button title="${dayKey(b.start)} – ${dayKey(b.end)}" aria-label="${b.start} – ${b.end}, ${b.value} ${unit}" onclick="intervalReport('${kind}','${b.start}','${b.end}')"><i style="height:${b.value?Math.max(4,b.value*100/peak):0}%"><b>${b.value||'–'}</b></i><span>${shortDay(b.start)}</span></button>`).join('')}</div>
+ <small>${width===1?'Wynik dzienny':'Daty rozpoczęcia przedziałów do '+width+' dni'}</small>
+ <div class=average>${gym?'Średnia liczba serii na trening':'Średni czas biegu'} <b>${avg}${!gym&&rows.length?' min':''}</b></div></section>`
+}
+function intervalReport(kind,start,end){
+ let rows=progressData()[kind].filter(x=>x.date>=start&&x.date<=end)
+ popup(kind==='runs'?'Bieganie':'Trening siłowy',`<p>${dayKey(start)}${start!==end?' – '+dayKey(end):''}</p>${rows.map(x=>`<div class=entry>${kind==='runs'?dayKey(x.date)+' · '+x.value+' min':sessionInfo(x.id)}</div>`).join('')||'<p>Brak wpisów w tym okresie.</p>'}`)
+}
+function weightEditor(date=today()){
+ popup('Masa ciała',`<form class=fields id=weightEntry><label>Data<input required name=dt type=date value="${date}" max="${today()}"></label>${field('kg','Waga (kg)',db.weights[date]??'',1,500,.1)}<small class=wide id=measureNote></small><button class=on>Zapisz wagę</button></form>`)
+ const f=document.getElementById('weightEntry'),{dt,kg}=f.elements
+ kg.inputMode='decimal'
+ dt.onchange=()=>{kg.value=db.weights[dt.value]??'';document.getElementById('measureNote').textContent=kg.value?'Zapis zastąpi pomiar z tego dnia.':'Pomiar pojawi się na wykresie.'}
+ dt.onchange()
+ f.onsubmit=e=>{e.preventDefault();db.weights[dt.value]=+kg.value;selectedWeight=dt.value
+ if(dt.value<progressData().start)spanDays=0
+ save();modal.close();render();msg('Zapisano pomiar')}
+}
+function removeProgress(i){
+ const item=progressRows[i]
+ if(!item||!confirm('Usunąć wpis z dnia '+dayKey(item.date)+'?'))return
+ if(item.kind==='weight')delete db.weights[item.date]
+ else db[item.kind].splice(item.id,1)
+ save();render()
+}
+function progressHistory(){
+ const filtered=progressRows.map((x,i)=>({...x,i})).filter(x=>historyKind==='all'||x.kind===historyKind)
+ return `<div class="line actions"><h3>Historia wpisów</h3><select aria-label="Rodzaj wpisu" onchange="filterEntries(this.value)">${[['all','Wszystkie'],['weight','Waga'],['sessions','Siłownia'],['runs','Bieganie']].map(([k,t])=>`<option value="${k}" ${k===historyKind?'selected':''}>${t}</option>`).join('')}</select></div>
+ ${filtered.slice(0,historyLimit).map(({date,value,kind,id,i})=>`<div class="logItem ${kind}"><div class=logIcon>${icon(kind==='weight'?'scale':kind==='sessions'?'dumbbell':'footprints')}</div><div class=logText>${kind==='sessions'?sessionInfo(id):`<b>${kind==='weight'?kgText(value):value+' min biegu'}</b><small>${dayKey(date)}</small>`}</div>${kind==='weight'?`<button aria-label="Edytuj wagę" onclick="weightEditor('${date}')">${icon('pencil')}</button>`:''}<button aria-label="Usuń wpis" onclick="removeProgress(${i})">${icon('trash-2')}</button></div>`).join('')||'<p>Brak wpisów w wybranym okresie.</p>'}
+ ${filtered.length>historyLimit?'<button onclick="moreEntries()">Pokaż więcej</button>':''}`
+}
+function moreEntries(){historyLimit+=10;refreshEntries()}
+function filterEntries(kind){historyKind=kind;historyLimit=10;refreshEntries()}
+function refreshEntries(){document.getElementById('statLog').innerHTML=progressHistory();icons()}
 function stats(){
-let w=Object.entries(db.weights).sort(),s=db.sessions.map(([d,v],i)=>[d,v,i]).sort()
-app.innerHTML=`<h1 class=top>Moje <span>postępy</span></h1><div class=split><div class=box><h2>Masa ciała</h2><form onsubmit="event.preventDefault();db.weights[this.dt.value]=+this.kg.value;save();render()"><input type=date name=dt required max="${today()}" value="${today()}"><input aria-label="Waga w kg" type=number name=kg placeholder="kg" min=1 max=500 step=0.1 required><button class=on>Zapisz wagę na ten dzień</button></form>${plot(w,'kg')}${w.reverse().map(([d,v])=>`<div class="line entry">${d} · ${v} kg<button onclick="delete db.weights['${d}'];save();render()">Usuń</button></div>`).join('')}</div><div class=box><h2>Treningi · ${s.length}</h2><p>Serie na trening. Zapisuj wykonane sesje w zakładce Mój plan.</p>${plot(s,'serii')}${s.reverse().map(([d,v,i])=>`<div class="line entry">${d} · ${v} serii<button onclick="db.sessions.splice(${i},1);save();render()">Usuń</button></div>`).join('')}</div></div>`}
+ const report=progressData(),{weights:w,active,gym,runs}=report
+ progressRows=report.rows.slice().reverse()
+ const delta=w.length>1?round((w.at(-1).value-w[0].value)*10)/10:null
+ const deltaText=delta===null?'—':(delta>0?'+':'')+kgText(delta)
+ const avg=w.length?kgText(sessionSum(w)/w.length):'—'
+ app.innerHTML=`<div class=progressPage><div class="line top"><div><h1>Moje <span>postępy</span></h1><p>${dayKey(report.start)} – ${dayKey(report.end)}</p></div><div class=rangeTabs>${[7,30,90,0].map(n=>`<button aria-pressed="${n===spanDays}" onclick="selectSpan(${n})">${n?n+' dni':'Całość'}</button>`).join('')}</div></div>
+ <div class=summaryTiles>${[['calendar-check','Aktywne dni',active],['dumbbell','Treningi siłowe',gym.length],['layers','Wykonane serie',sessionSum(gym)],['footprints','Bieganie',sessionSum(runs)+' min']].map(([i,t,v])=>`<div class=box>${icon(i)}<small>${t}</small><b>${v}</b></div>`).join('')}</div>
+ <section class="box scaleBox"><div class="line actions"><h2>Masa ciała</h2><button class=on onclick="weightEditor()">${icon('plus')} Dodaj wagę</button></div>
+ <div class=weightLayout><div>${weightPlot(report)}</div>
+ <div class=weightFacts>${[['Ostatni pomiar',w.length?kgText(w.at(-1).value):'—'],['Zmiana od pierwszego',deltaText],['Średnia waga',avg],['Liczba pomiarów',w.length]].map(([t,v])=>`<div><small>${t}</small><b>${v}</b></div>`).join('')}</div></div></section>
+ <div class=sportGrid>${sportChart(report,'sessions')}${sportChart(report,'runs')}</div>
+ <section class=box id=statLog>${progressHistory()}</section></div>`
+ linkWeightChart(report)
+}
 const products=[
 ['Pierś kurczaka',120,23,3,0],['Ryż suchy',350,7,1,78],['Oliwa',884,0,100,0],['Brokuły',34,3,.4,7],['Makaron suchy',355,12,2,72],['Soczewica gotowana',116,9,.4,20],['Passata',30,1.5,.2,5],['Łosoś',208,20,13,0],['Ziemniaki',77,2,.1,17],['Ogórek',15,.7,.1,3],['Tofu',130,14,7,3],['Jajko bez skorupki',143,13,10,1],['Chleb żytni',240,7,2,48],['Pomidor',18,1,.2,4],['Twaróg półtłusty',133,19,5,4],['Tuńczyk w wodzie odsączony',116,26,1,0],['Skyr naturalny',64,11,.2,4],['Płatki owsiane',370,13,7,60],['Banan',89,1,.3,23],['Jabłko',52,.3,.2,14],['Masło orzechowe',600,25,50,15],['Mleko 2%',50,3.4,2,5],['Awokado',160,2,15,9],['Ciecierzyca gotowana',164,9,3,27],['Kasza gryczana sucha',343,13,3,72],['Papryka',31,1,.3,6],['Pierś indyka',114,24,1,0],['Ser gouda',356,25,27,2],['Marchew',41,1,.2,10],['Jogurt naturalny',60,4,2,6]]
 const recipes=[
@@ -135,7 +252,7 @@ const recipes=[
 ['Jajka w pomidorach',[[11,100],[6,180],[12,60],[2,5]],'Podgrzej passatę na oliwie. Wbij jajka i duś do ścięcia. Podaj z pieczywem.'],
 ['Sałatka z tuńczykiem',[[15,100],[23,100],[9,100],[13,100],[29,40]],'Pokrój warzywa. Wymieszaj z odsączonym tuńczykiem, ciecierzycą i jogurtem.'],
 ['Gulasz z ciecierzycy',[[23,170],[6,180],[25,100],[1,50]],'Ugotuj ryż. Paprykę duś z passatą i ciecierzycą przez 12 minut. Podaj razem.']]
-let log,remaining,offset=0,veggie=false,choices=[]
+let log,remaining,offset=0,veggie=!!db.veggie,choices=[]
 const macros=x=>`B ${x[2]??'–'} g · T ${x[3]??'–'} g · W ${x[4]??'–'} g`,
 nutrients=items=>[1,2,3,4].map(j=>items.reduce((s,[i,g])=>s+products[i][j]*g/100,0)).map((v,i)=>i?round(v*10)/10:round(v))
 function add(row){db.dailyGoals[today()]=db.goal;(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano do dziennika')}
@@ -165,7 +282,7 @@ app.innerHTML=`<div class="top line"><h1>Moje <span>odżywianie</span></h1><div 
 <div class=box><h3>Baza produktów</h3><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
 <form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><select class=wide id=prod aria-label="Produkt" required onchange="measure()"></select>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
 <details><summary>Wpisz własny posiłek</summary><form class=fields id=manual><input class=wide name=title placeholder="Nazwa posiłku" required>${field('cal','Kalorie', '',1)}${field('protein','Białko (g)',0,0,1000,.1)}${field('fat','Tłuszcze (g)',0,0,1000,.1)}${field('carb','Węglowodany (g)',0,0,1000,.1)}<button>Dodaj posiłek</button></form></details></div></div>
-<div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook()">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div><footer>Plan i dziennik są zapisane lokalnie w tej przeglądarce.</footer>`
+<div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook()">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;db.veggie=veggie;save();suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div><footer>Plan i dziennik są zapisane lokalnie w tej przeglądarce.</footer>`
 findProduct('');lookup.elements.grams.oninput=measure
 lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;add([products[i][0]+' '+g+' '+(db.savedFoods[i-startSaved]?.pack?.unit||'g'),...nutrients([[i,g]])])}
 manual.onsubmit=e=>{e.preventDefault();let [n,...v]=new FormData(e.target).values();add([n,...v.map(Number)])};suggest()}
@@ -357,6 +474,8 @@ const pairs=['Klatka + triceps','Plecy + biceps','Nogi + core']
 const cues=['Wyciskanie angażuje klatkę, tricepsy i przednią część barków. Zacznij od sztangi z asekuracją, potem przejdź do hantli i rozpiętek. Na koniec zostaw triceps.','Podczas przyciągania i wiosłowania bicepsy pomagają zginać łokcie. Najpierw wykonaj ćwiczenia na plecy, potem uginania ramion.','Zacznij od przysiadów i martwego ciągu rumuńskiego. Deska i odwrotne spięcia są na końcu, żeby nie męczyć mięśni stabilizujących przed seriami z ciężarem.']
 const defaultPlan=()=>routine.flatMap((xs,j)=>xs.map(([i,s,r])=>({d:j*2+1,i,s,r})))
 db.runs??=[]
+const untouched=!db.person&&!db.prefs&&!db.likes.length&&!db.sessions.length&&!db.runs.length&&!db.warmup&&!db.savedFoods?.length&&!Object.keys(db.weights).length&&!Object.values(db.food).some(x=>x.length)&&db.goal===2000&&!Object.keys(db.dailyGoals||{}).length&&!db.otherPlan?.length&&!db.previousFullBody?.length&&(!db.avoid||JSON.stringify(db.avoid)==='["ryby"]')
+if(db.setupPending===undefined&&untouched&&((!db.splitV1&&!db.plan.length)||(db.personal&&JSON.stringify(db.plan)===JSON.stringify(defaultPlan()))))db.setupPending=true
 if(!db.splitV1){
 if(db.personal===undefined)db.otherPlan=db.plan
 else db.previousFullBody=db.personal?db.plan:db.otherPlan
@@ -379,8 +498,6 @@ if(run)box+=`<p>${mins}–${mins+10} min w tempie pozwalającym rozmawiać. Przy
 else box+=day===6?'<p>Odpocznij lub wybierz się na spokojny spacer.</p>':'<p>5–10 min rozgrzewki i lekkie serie wprowadzające. Na początek wystarczą 2 serie robocze. Zostaw 2 powtórzenia w zapasie. Odpoczywaj 2–3 min po ciężkich seriach, 60–90 s po pozostałych. W ćwiczeniach jednostronnych licz powtórzenia na stronę.</p><p>Gdy dwukrotnie wykonasz wszystkie serie z dobrą techniką i zapasem, zwiększ ciężar o najmniejszy dostępny krok.</p>'
 }
 app.querySelector('.top').insertAdjacentHTML('afterend',box+'</section>')}
-const oldStats=stats
-stats=function(){oldStats();app.insertAdjacentHTML('beforeend',`<div class=box><h3>Bieganie · ${db.runs.reduce((n,r)=>n+r[1],0)} min</h3>${db.runs.map(([d,m],i)=>`<div class="line entry">${d} · ${m} min<button onclick="db.runs.splice(${i},1);save();render()">Usuń</button></div>`).join('')}</div>`)}
 products.push(['Boczek wędzony',330,15,30,0],['Makaron ugotowany',158,6,1,31],['Cheddar',403,25,33,1],['Masło',740,1,82,1],['Śmietanka 30%',292,2,30,3],['Mozzarella',250,18,19,2],['Parmezan',431,38,29,4],['Serek wiejski',97,11,5,2],['Kefir',51,3,2,5],['Mleko 3,2%',61,3,3.2,5],['Wołowina mielona 10%',176,20,10,0],['Schab',143,21,6,0],['Szynka drobiowa',105,18,3,2],['Kiełbasa śląska',280,16,24,1],['Udko kurczaka bez skóry',125,19,5,0],['Tortilla pszenna',315,8,8,52],['Bułka kajzerka',290,9,4,55],['Chleb pszenny',265,9,3,49],['Ryż ugotowany',130,3,.3,28],['Kuskus suchy',376,13,1,77],['Mąka pszenna',364,10,1,76],['Olej rzepakowy',884,0,100,0],['Majonez',680,1,75,1],['Ketchup',110,1,0,26],['Cebula',40,1,0,9],['Czosnek',149,6,.5,33],['Pieczarki',22,3,.3,3],['Szpinak',23,3,.4,4],['Fasola czerwona gotowana',127,9,.5,23],['Kukurydza konserwowa',86,3,1,16],['Truskawki',32,.7,.3,8],['Borówki',57,.7,.3,14],['Pomarańcza',47,1,0,12],['Maliny',52,1,.7,12],['Migdały',579,21,50,22],['Orzechy włoskie',654,15,65,14],['Miód',304,0,0,82],['Cukier',400,0,0,100],['Czekolada mleczna',535,8,30,59],['Odżywka białkowa WPC',390,78,6,6])
 recipes.push(['Wrap z kurczakiem',[[45,70],[0,130],[13,80],[29,40],[35,40]],'Usmaż kurczaka na nieprzywierającej patelni do pełnego ścięcia. Zawiń z pomidorem, jogurtem i mozzarellą.'],['Chili z ryżem',[[40,130],[58,100],[6,140],[1,55]],'Dokładnie usmaż mięso, duś z fasolą i passatą. Podaj z ugotowanym ryżem.'])
 db.avoid??=['ryby']
@@ -481,7 +598,10 @@ try{code=gtin(decodePixels(gray,w,h))}catch{}
 if(code)return code
 try{return gtin(decodePixels(rotateLuma(gray,w,h),h,w))}catch{return ''}}
 async function liveScan(){
-if(window.webkit?.messageHandlers?.scanner){window.webkit.messageHandlers.scanner.postMessage("start");return}
+if(window.webkit?.messageHandlers?.scanner){
+  window.webkit.messageHandlers.scanner.postMessage("start")
+  return
+}
 stopCamera()
 let id=camGeneration,v=lens,info=liveText
 const valid=()=>id===camGeneration&&modal.open&&v.isConnected
@@ -598,7 +718,272 @@ return `<div class=line><h3>Historia</h3><div class=row>${[7,30].map(n=>`<button
 function dayReport(iso){
 let date=dayKey(iso),rows=db.food[date]||[],goal=db.dailyGoals[iso]||db.goal
 popup('Dziennik · '+date,rows.length?rings(totals(rows),goal,rows,date)+(!db.dailyGoals[iso]?'<small>Porównanie z aktualnym celem.</small>':'')+rows.map(x=>`<div class=entry>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div>`).join(''):'<p>Brak zapisanych posiłków w tym dniu.</p>')}
-if(new URLSearchParams(location.search).get('skan')==='1'){page=2;render();scanBox()}else render()
+const weekday=()=> (new Date().getDay()+6)%7
+const guidedRow=date=>db.sessions.findIndex(x=>x[0]===date&&x[2]?.guided)
+function workoutFor(date=today()){
+ const idx=guidedRow(date)
+ return idx>=0?db.sessions[idx][2]:db.warmup?.date===date?db.warmup:null
+}
+function snapshot(date,d){
+ return {guided:true,date,d,items:db.plan.filter(x=>x.d===d).map(({i,s,r})=>({i,s:+s,r:+r})),marks:[]}
+}
+function stepsOf(w){
+ return w.items.flatMap(({s},j)=>Array.from({length:s},(_,k)=>({j,k:k+1})))
+}
+function counted(w){return w.marks.filter(x=>x===1).length}
+function syncWorkout(w){
+ const idx=guidedRow(w.date),n=counted(w)
+ if(n){
+   db.sessions[idx<0?db.sessions.length:idx]=[w.date,n,w]
+   delete db.warmup
+ }else{
+   if(idx>=0)db.sessions.splice(idx,1)
+   db.warmup=w
+ }
+ save()
+}
+function exerciseSummary(w){
+ let offset=0
+ return w.items.map(({i,s,r})=>{
+ const chunk=w.marks.slice(offset,offset+s),done=chunk.filter(x=>x===1).length
+ offset+=s
+ return `<div class="dailyItem ${done===s?'checked':''}"><img alt="" src="${i}-0.jpg"><div>${data[i][0]}<br><small>${s} × ${r} ${unit(i)}${chunk.includes(0)?' · pominięto '+chunk.filter(x=>x===0).length:''}</small></div><b>${done}/${s}</b></div>`
+ }).join('')
+}
+function sessionInfo(index){
+ const [date,n,w]=db.sessions[index]
+ if(!w?.guided)return dayKey(date)+' · '+n+' serii'
+ let ended=w.marks.length===stepsOf(w).length
+ return `<details class=report><summary>${dayKey(date)} · ${n} serii</summary><p>${ended?(n===w.marks.length?'Trening ukończony':'Zakończono z pominięciami'):'Trening częściowy'} · Rozgrzewka ✓</p>${exerciseSummary(w)}${date===today()?'<button onclick="if(modal.open)modal.close();go(5)">Otwórz dzisiejszy trening</button>':''}</details>`
+}
+function updateStep(action,date,position){
+ if(date!==today()){render();return}
+ let w=workoutFor(date)
+ if(action==='start'){
+   if(w)return
+   w=snapshot(date,weekday())
+   if(!w.items.length)return
+   w.preparing=true
+   if(db.sessions.some(x=>x[0]===date)&&!confirm('Masz już wpis z dzisiaj. Rozpocząć osobny trening?'))return
+ }else{
+   if(!w||w.marks.length!==position)return
+   if(w.preparing){
+     if(action==='cancel'){delete db.warmup;save();render();return}
+     if(action!=='warm')return
+     w.preparing=false
+   }else if(action==='undo'){
+     if(!position){w.preparing=true;syncWorkout(w);render();return}
+     w.marks.pop()
+   }else{
+     if(!['skip','done'].includes(action)||position>=stepsOf(w).length)return
+     w.marks.push(action==='done'?1:0)
+   }
+ }
+ syncWorkout(w);render()
+}
+function todayPage(){
+ let date=today(),d=weekday(),active=workoutFor(date),w=active||snapshot(date,d),steps=stepsOf(w)
+ let pos=w.marks.length,current=steps[pos],n=counted(w)
+ const button=(act,txt,cls='')=>`<button class="${cls}" onclick="updateStep('${act}','${date}',${pos})">${txt}</button>`
+ const planLink='<button onclick="day=weekday();go(1)">Mój plan</button>'
+ const heading=`<div class="line top"><div><h1>Dzi<span>siaj</span></h1><p>${days[d]} · ${new Date().toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})}</p></div><div class="row actions"><button onclick="configure()">${icon('sliders-horizontal')} Ustawienia</button>${planLink}</div></div>`
+ let run=''
+ if(db.personal?[0,2,4].includes(d):db.runDays?.includes(d)){
+   const mins=db.runs.filter(([dt])=>dt===date).reduce((a,x)=>a+x[1],0)
+   run=`<section class="box todayRun"><h2>${mins?'Bieg zapisany · '+mins+' min':'Opcjonalny bieg'}</h2>${mins?'<button onclick="go(4)">Zobacz postępy</button>':`<p>${d===0?'20–30':'15–25'} minut w tempie pozwalającym rozmawiać. Jeśli czujesz zmęczenie, odpocznij.</p><form onsubmit="event.preventDefault();if(today()!=='${date}'){render();return}db.runs.push([today(),+this.minutes.value]);save();render()"><input required type=number min=1 max=1440 name=minutes inputmode=numeric placeholder="Czas w minutach" aria-label="Czas w minutach"><button class=on>Zapisz bieg</button></form>`}</section>`
+ }
+ if(!steps.length){
+   const next=Array.from({length:7},(_,i)=>(d+i+1)%7).find(j=>db.plan.some(t=>t.d===j))
+   app.innerHTML=heading+(run||'<section class=box><h2>Dzień odpoczynku</h2><p>Na dziś nie masz zaplanowanego treningu siłowego.</p></section>')+`<section class=box><h3>${next===undefined?'Zaplanuj trening':'Następny trening · '+days[next]}</h3><p>${db.plan.filter(x=>x.d===next).map(x=>data[x.i][0]).join(' · ')||'Wybierz ćwiczenia w atlasie lub wygeneruj plan.'}</p><button onclick="day=${next??d};go(1)">Otwórz plan</button></section>`
+   return
+ }
+ let card=''
+ if(!active){
+   const muscles=[...new Set(w.items.map(x=>groups[group(x.i)]))]
+   card=`<small>PLAN NA DZIŚ</small><h2>${muscles.join(' · ')}</h2><p>Ćwiczenia · ${w.items.length} &nbsp; Serie · ${steps.length}</p><p>Zaczniesz od rozgrzewki, potem przejdziesz do pierwszego ćwiczenia.</p>${button('start','Zacznij trening','on primary')}`
+ }else if(w.preparing){
+   card=`<small>PRZED PIERWSZĄ SERIĄ</small><h2>Rozgrzewka · 5–10 min</h2><p>Zacznij od lekkiego ruchu, potem rozruszaj stawy, które dziś będą pracować. Przed ciężkimi seriami wykonaj lżejsze serie wprowadzające.</p><p>Na początek · <strong>${data[w.items[0].i][0]}</strong></p>${button('warm','Rozgrzewka zrobiona ✓','on primary')}${button('cancel','Wróć do planu dnia')}`
+ }else if(current){
+   const {i,s,r}=w.items[current.j],next=steps[pos+1]
+   card=`<small>ĆWICZENIE ${current.j+1} Z ${w.items.length} · ROZGRZEWKA ✓</small><h2>${data[i][0]}</h2><div class="steps"><img alt="Początek" src="${i}-0.jpg"><img alt="Ruch" src="${i}-1.jpg"></div><div class="line prescription"><h3>Seria ${current.k} z ${s}</h3><strong>${r} ${unit(i)}</strong></div>${button('done','Seria '+current.k+' zrobiona ✓','on primary')}<div class="line dailyActions">${button('undo',pos?'Cofnij krok':'Cofnij rozgrzewkę')}${button('skip','Pomiń serię')}</div><p>${next?'Dalej · '+(next.j===current.j?'seria '+next.k:data[w.items[next.j].i][0]):'Ostatnia seria treningu'}</p><details class=how><summary>Jak wykonać ćwiczenie?</summary><p>${data[i][3]}</p>${coach(i)}</details>`
+ }else{
+   card=`<h2>${n===steps.length?'Trening ukończony!':'Koniec treningu'}</h2><p>Wykonane serie · ${n} z ${steps.length}. ${n?'Zapisano w postępach.':'Bez wykonanych serii nie dodano treningu do postępów.'}</p><button class="on primary" onclick="go(4)">Zobacz postępy</button>${button('undo','Cofnij ostatni krok')}`
+ }
+ app.innerHTML=heading+`<div class="split guided"><section class="box stepCard"><div class=line><b>Wykonane serie</b><strong>${n} / ${steps.length}</strong></div><progress max="${steps.length}" value="${n}"></progress>${card}</section><section class="box"><h3>Kolejność ćwiczeń</h3><p>${active?'Każda zaliczona seria zapisuje się na tym urządzeniu.':'Możesz też zapisać cały trening ręcznie w zakładce Mój plan.'}</p>${exerciseSummary(w)}</section></div>`+run
+}
+function dailySummary(date,d){
+ const w=workoutFor(date)||snapshot(date,d)
+ const run=db.personal?[0,2,4].includes(d):db.runDays?.includes(d)
+ const running=db.runs.filter(([dt])=>dt===date).reduce((sum,x)=>sum+x[1],0)
+ let text=''
+ if(w.items.length){
+  const focus=[...new Set(w.items.map(({i})=>groups[group(i)]))].join(' · ')
+  text=`<h3>${focus}</h3><p>Ćwiczenia · ${w.items.length} &nbsp; Serie · ${stepsOf(w).length}</p><details><summary>Lista ćwiczeń</summary>${exerciseSummary(w)}</details>`
+ }
+ if(running)text+=`<p>Zapisany bieg · ${running} min</p>`
+ else if(run)text+=`<h3>Opcjonalny bieg · ${d===0?'20–30':'15–25'} min</h3><p>Wybierz spokojne tempo lub odpocznij, jeśli brakuje Ci sił.</p>`
+ return text||'<h3>Dzień regeneracji</h3><p>Nie masz dziś zaplanowanych ćwiczeń. Możesz odpocząć lub wybrać się na spacer.</p>'
+}
+function checkDay(){
+ if(db.setupPending||document.hidden)return
+ const date=today()
+ if(modal.open){
+   const existing=document.getElementById('dailyCheck')
+   if(!existing||existing.dataset.date===date)return
+   modal.close()
+ }
+ if(page===5&&app.dataset?.workDate!==date)render()
+ if(localStorage.formaCheckDate===date)return
+ const known=db.weights[date]!=null
+ const label=new Date().toLocaleDateString('pl-PL',{day:'numeric',month:'long'})
+ popup('Dzień dobry!',`<div id=dailyCheck data-date="${date}">
+ <strong>${days[weekday()]} · ${label}</strong>
+ <section class="cue dailyBrief">${dailySummary(date,weekday())}</section>
+ ${known?`<p>Dzisiejsza waga · <b>${db.weights[date]} kg</b>. Możesz ją zmienić w zakładce Postępy.</p><button class=on onclick="modal.close()">Dalej</button>`:`
+ <form id=morningWeight>
+ <label>Aktualna waga (kg)<input name=kg type=number min=1 max=500 step=0.1 inputmode=decimal placeholder="np. 78,5" required aria-describedby=weightNote></label>
+ <small id=weightNote>Pomiar jest opcjonalny. Możesz go uzupełnić później w zakładce <b>Postępy → Masa ciała</b>.</small>
+ <button class=on type=submit>Zapisz wagę</button>
+ <button type=button onclick="modal.close()">Pomiń na dziś</button></form>`}
+ </div>`)
+ modal.scrollTop=0
+ localStorage.formaCheckDate=date
+ if(!known)document.getElementById('morningWeight').onsubmit=e=>{
+   e.preventDefault()
+   if(today()!==date){checkDay();return}
+   db.weights[date]=+e.target.elements.kg.value
+   save();modal.close()
+   if(page===4)render()
+   msg('Waga zapisana w Postępach')
+ }
+}
+function nextMidnight(){
+ const now=new Date(),next=new Date(now)
+ next.setHours(24,0,1,0)
+ setTimeout(()=>{checkDay();nextMidnight()},next-now)
+}
+document.addEventListener('visibilitychange',checkDay)
+window.addEventListener('pageshow',checkDay)
+window.addEventListener('focus',checkDay)
+modal.addEventListener('close',checkDay)
+nextMidnight()
+const scanRequested=new URLSearchParams(location.search).get('skan')==='1'
+function enterApp(){
+ page=scanRequested?2:5
+ render()
+ if(scanRequested)scanBox();else checkDay()
+}
+function energyGoal(p){
+ let base=10*p.kg+6.25*p.cm-5*p.age+(+p.sex?5:-161)
+ return round(round(base*[1.2,1.375,1.55,1.725][p.act])*[1,.9,1.07][p.target])
+}
+function configure(){
+ const fresh=!!db.setupPending, training=db.personal?{}:db.prefs||{}
+ const p={aim:'0',level:'0',gear:'0',length:'1',days:[1,3,5],...training,
+  ...db.person,runs:db.personal&&!fresh?[0,2,4]:db.runDays||[],avoid:fresh?'':db.avoid.join(', '),
+  diet:veggie?'1':'0',method:fresh?'auto':'keep',mode:fresh?'auto':'keep',manual:db.goal}
+ let step=0
+ const stages=['Twój trening','Twój tydzień','Odżywianie','Twój plan']
+ const option=(n,title,values)=>selectBox(n,title,values,p[n])
+ const title=()=>`<div class="welcomeTop"><strong>FORMA · KROK ${step+1} Z 4</strong><progress max=4 value=${step+1}></progress></div><h2>${stages[step]}</h2>`
+ const tickDays=(n,arr)=>`<div class="wide dayChoices">${days.map((x,i)=>`<label><input type=checkbox name="${n}" value="${i}" ${arr.includes(i)?'checked':''}><span>${x.slice(0,3)}</span></label>`).join('')}</div>`
+ const planRows=()=>p.mode==='keep'?db.plan:p.mode==='split'?defaultPlan():build(p)
+ const goal=()=>p.method==='auto'?energyGoal(p):p.method==='manual'?+p.manual:db.goal
+ function screen(){
+ let body=''
+ if(step===0){
+ body=`<p class=wide>${fresh?'Witaj! Dobierzemy ćwiczenia, plan tygodnia i cel kalorii. Odpowiedzi zostaną na tym urządzeniu.':'Zmień wybrane ustawienia. Historia treningów i posiłków pozostanie zapisana.'}</p>
+ <label class=wide>Plan<select name=mode>${fresh?'':'<option value=keep>Zachowaj obecny plan</option>'}<option value=auto>Dobierz plan do moich odpowiedzi</option><option value=split>Siła i sylwetka · wt., czw., sob.</option></select></label>
+ <div class="wide fields" id=autoTraining>${option('aim','Cel treningu',aims)}${option('level','Doświadczenie',['Początek','Trenuję regularnie'])}${option('gear','Sprzęt',['Siłownia','Tylko hantle','Bez sprzętu'])}${option('length','Czas treningu',['Ok. 25 min','Ok. 45 min'])}</div>
+ <p class=wide id=splitInfo>Gotowy plan na siłownię dla osób znających podstawy. Klatka i triceps, plecy i biceps, nogi i core. Opcjonalne biegi w poniedziałek, środę i piątek.</p>`
+ }else if(step===1){
+ body=p.mode==='auto'?`<p class=wide>Wybierz od 1 do 4 dni na ćwiczenia siłowe. W miarę możliwości zostaw dzień odpoczynku między treningami.</p>${tickDays('week',p.days)}<h3 class=wide>Bieganie · opcjonalnie</h3><small class=wide>Zaznacz inne dni na spokojne biegi lub pozostaw puste.</small>${tickDays('running',p.runs)}`:
+ `<div class=wide>${agenda()}</div>`
+ }else if(step===2){
+ body=`<label class=wide>Cel kalorii<select name=method><option value=auto>Oblicz na podstawie moich danych</option><option value=manual>Wpiszę własny cel</option><option value=keep>${fresh?'Ustawię później · tymczasowo 2000 kcal':'Zachowaj obecny cel'}</option></select></label>
+ <div id=automatic class="wide fields"><small class=wide>Szacunek dla zdrowych dorosłych. W ciąży lub podczas karmienia wybierz własny cel ustalony ze specjalistą.</small>
+ ${option('sex','Płeć do wzoru',['Kobieta','Mężczyzna'])}${field('age','Wiek',p.age,18,100)}${field('kg','Waga (kg)',p.kg,35,300,.1)}${field('cm','Wzrost (cm)',p.cm,130,230)}${option('act','Aktywność',['Siedząca','Lekka','Umiarkowana','Duża'])}${option('target','Cel',['Utrzymanie','Redukcja −10%','Masa +7%'])}</div>
+ <div class=wide id=manualGoal>${field('manual','Dzienny cel kcal',p.manual,1)}</div>
+ <div class=wide>${option('diet','Pomysły na obiady',['Wszystkie','Wegetariańskie'])}</div>
+ <label class=wide>Co pomijać w przepisach? (opcjonalnie)<input name=exclude type=text placeholder="np. ryby, cebula"></label>`
+ }else{
+ let c=goal()
+ body=`<div class=wide>${agenda()}<div class=cue><strong>${c} kcal dziennie</strong><p>Białko ${round(c*.25/4)} g · tłuszcze ${round(c*.3/9)} g · węglowodany ${round(c*.45/4)} g</p></div>
+ <p>${p.diet==='1'?'Obiady wegetariańskie':'Wszystkie obiady'} · ${p.avoid.trim()?'Pomiń: '+esc(p.avoid):'Bez wykluczeń'}</p>
+ <small>${p.method==='auto'?'Zapiszemy też dzisiejszy pomiar wagi. ':''}${!fresh&&p.mode!=='keep'?'Nowy plan zastąpi wybrany harmonogram. Rozpoczęty trening zachowa swoją kolejność. ':''}Ustawienia zmienisz w zakładce Dzisiaj.</small></div>`
+ }
+ modal.innerHTML=`<div class=onboarding>${title()}<form id=welcomeForm class=fields>${body}
+ <strong role=alert id=setupError class=wide></strong><div class="wide welcomeBtns">${step?'<button type=button id=backStep>Wstecz</button>':''}<button class=on type=submit>${step===3?'Zapisz i przejdź dalej':'Dalej'}</button></div></form><button class=leave id=leaveSetup>${fresh?'Pomiń i użyj gotowego planu':'Anuluj zmiany'}</button></div>`
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+ let f=document.getElementById('welcomeForm'),el=f.elements
+ function show(id,visible){let block=document.getElementById(id);block.hidden=!visible;block.querySelectorAll('input,select').forEach(x=>x.disabled=!visible)}
+ if(step===0){
+ el.mode.value=p.mode
+ el.mode.onchange=()=>{show('autoTraining',el.mode.value==='auto');show('splitInfo',el.mode.value==='split')}
+ el.mode.onchange()
+ }
+ if(step===2){
+ el.exclude.value=p.avoid;el.method.value=p.method
+ el.method.onchange=()=>{show('automatic',el.method.value==='auto');show('manualGoal',el.method.value==='manual')}
+ el.method.onchange()
+ }
+ function read(){
+ const values=new FormData(f)
+ Object.assign(p,Object.fromEntries(values))
+ if(step===1&&p.mode==='auto'){p.days=values.getAll('week').map(Number);p.runs=values.getAll('running').map(Number)}
+ if(step===2)p.avoid=el.exclude.value
+ }
+ function leave(){modal.oncancel=null;modal.close();if(fresh){localStorage.formaCheckDate=today();db.setupPending=false;db.avoid=[];save();enterApp()}}
+ modal.oncancel=e=>{e.preventDefault();if(!fresh)leave()}
+ document.getElementById('leaveSetup').onclick=leave
+ if(step)document.getElementById('backStep').onclick=()=>{read();step--;screen()}
+ const warn=t=>document.getElementById('setupError').textContent=t
+ f.onsubmit=e=>{
+ e.preventDefault();read()
+ if(step===1&&p.mode==='auto'){
+ if(!p.days.length||p.days.length>4)return warn('Zaznacz od 1 do 4 dni treningu siłowego.')
+ if(p.runs.some(d=>p.days.includes(d)))return warn('Wybierz bieganie w inne dni niż trening siłowy.')
+ }
+ if(step===2&&p.method==='auto'&&(goal()<1400||(+p.target===1&&p.kg/(p.cm/100)**2<18.5)))return warn('Ten wynik wymaga konsultacji z dietetykiem. Możesz ustawić cel później.')
+ if(step<3){step++;screen();return}
+ if(p.mode==='auto'){
+ let next=planRows()
+ if(db.personal)db.otherPlan=db.plan
+ db.personal=false;db.plan=next;db.runDays=p.runs
+ const {aim,gear,level,length,days:week}=p
+ db.prefs=prefs={aim,gear,level,length,days:week}
+ db.tip=aims[aim]+' · Sugerowane przerwy '+rest[aim]
+ }else if(p.mode==='split'){
+ if(!db.personal)db.otherPlan=db.plan
+ db.personal=true;db.fullBody=false;db.plan=defaultPlan()
+ }
+ if(p.method==='auto'){
+ const {age,sex,cm,kg,act,target}=p
+ db.person={age,sex,cm,kg,act,target};db.weights[today()]=+kg
+ }
+ db.goal=goal();db.dailyGoals[today()]=db.goal
+ db.avoid=p.avoid.split(',').map(x=>x.trim()).filter(Boolean)
+ db.veggie=veggie=p.diet==='1'
+ if(fresh)localStorage.formaCheckDate=today()
+ db.setupPending=false;save();modal.oncancel=null;modal.close()
+ day=weekday()
+ if(fresh)enterApp();else render()
+ }
+ }
+ function agenda(){
+ const rows=planRows(),runDays=p.mode==='split'||(p.mode==='keep'&&db.personal)?[0,2,4]:p.runs
+ return days.map((x,d)=>{
+ let xs=rows.filter(t=>t.d===d)
+ if(!xs.length)return runDays.includes(d)?`<p>${x} · opcjonalny bieg</p>`:''
+ return `<details class=entry><summary>${x} · ${xs.length} ćw.</summary><p>${xs.map(t=>data[t.i][0]+' · '+t.s+' × '+t.r+' '+unit(t.i)).join('<br>')}</p></details>`
+ }).join('')||'<p>Plan jest pusty. Ćwiczenia dodasz w atlasie.</p>'
+ }
+ screen()
+}
+if(db.setupPending)configure();else enterApp()
+
+
 function codeFromCamera(value){
  if(!document.getElementById('liveText')||!modal.open)return
  let id=gtin(value)
