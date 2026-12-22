@@ -1,0 +1,25 @@
+name: FORMA iPhone
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: bash scripts/build-ipa.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FORMA-iPhone
+          path: FORMA.ipa
+          if-no-files-found: error
+          compression-level: 0
