@@ -1,7 +1,9 @@
 import SwiftUI
 import WebKit
 import VisionKit
+#if !SIDELOAD
 import HealthKit
+#endif
 import Vision
 import AVFoundation
 
@@ -24,8 +26,10 @@ final class CameraBridge: NSObject, WKScriptMessageHandler {
     weak var owner: Trainer?
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true else { return }
+#if !SIDELOAD
         if message.name == "health", let command = message.body as? String,
            ["connect", "refresh"].contains(command) { owner?.readHealth(prompt: command == "connect") }
+#endif
         if message.name == "scanner", message.body as? String == "start" { owner?.openCamera() }
     }
 }
@@ -34,6 +38,7 @@ final class Trainer: UIViewController, WKUIDelegate, WKNavigationDelegate, DataS
     private var web: WKWebView!
     private weak var activeScanner: DataScannerViewController?
 
+#if !SIDELOAD
     private let health = HKHealthStore()
     private var reading = false
 
@@ -143,20 +148,25 @@ final class Trainer: UIViewController, WKUIDelegate, WKNavigationDelegate, DataS
     private func deliver(_ rows: [[String: Any]], _ day: [String: Double], _ failed: Bool) {
         web.callAsyncJavaScript("receiveHealth(rows, day, failed)", arguments: ["rows": rows, "day": day, "failed": failed], in: nil, in: .page, completionHandler: nil)
     }
+#endif
 
     override func loadView() {
         let config = WKWebViewConfiguration()
         let bridge = CameraBridge()
         bridge.owner = self
         config.userContentController.add(bridge, name: "scanner")
+#if !SIDELOAD
         config.userContentController.add(bridge, name: "health")
+#endif
         web = WKWebView(frame: .zero, configuration: config)
         web.uiDelegate = self
         web.navigationDelegate = self
         web.isOpaque = false
         web.backgroundColor = UIColor(white: 0.065, alpha: 1)
         view = web
+#if !SIDELOAD
         NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+#endif
         if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") {
             web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         }
