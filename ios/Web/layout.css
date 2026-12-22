@@ -1,0 +1,281 @@
+/* Shared spacing and controls */
+:root{color-scheme:dark;--gap:20px;--pad:22px;--control:46px}
+body{font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+nav,main{width:min(1160px,calc(100% - 64px))}
+main{padding-bottom:calc(44px + env(safe-area-inset-bottom))}
+nav{display:grid;grid-template-columns:1fr auto 1fr}
+#fav{justify-self:end}
+.logo{white-space:nowrap}
+.top{margin:40px 0 26px}
+.top .actions,.top button{margin:0}
+button,input,select{line-height:1.2}
+button{touch-action:manipulation}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--l);outline-offset:3px}
+.top label input:focus{outline:none}
+.top label,.actions button,.actions select,form button,form input,form select,.filters button{min-height:var(--control)}
+.actions button,.actions select{padding-block:10px}
+input[type=date],select{max-width:100%;text-overflow:ellipsis}
+.box,.pad,dialog{padding:var(--pad)}
+.box,.dash,.grid,.split,.fields,.line>*,.row>*{min-width:0}
+.grid,.split,.dash{gap:var(--gap)}
+.box{margin:0}
+main>.box,main>.split,main>.box+button{margin-top:var(--gap)}
+main>.top+.box,main>.top+.split{margin-top:0}
+main>.split:not(.diary){align-items:stretch}
+.entry{gap:12px}
+.entry>:first-child{flex:1}
+.entry:last-child{border-bottom:0}
+.entry button{flex:none;padding:9px 12px}
+footer{margin:36px 0 0;padding-top:18px;border-top:1px solid var(--b)}
+/* Atlas and meals */
+.grid{align-items:stretch}
+article,.pad,#ideas .box{display:flex;flex-direction:column}
+.pad{flex:1;gap:14px}
+.pad .title{align-self:flex-start;line-height:1.1;justify-content:flex-start}
+.pad .line,#ideas .box>button{margin-top:auto}
+.pad button.on{width:42px;height:42px}
+.photo{position:relative}
+.photo img{position:absolute;inset:0}
+.badge{display:flex;align-items:center;gap:7px;top:15px;left:15px}
+.badge .level{display:flex;align-items:flex-end;gap:2px;height:12px;margin:0}
+.level i{background:currentColor;width:3px;height:100%;border-radius:1px}
+.level i:first-child{height:40%}.level i:nth-child(2){height:70%}
+.level0 i:not(:first-child),.level1 i:last-child{opacity:.26}
+.count{display:inline-grid;place-items:center;min-width:32px;height:28px;background:#c2f95714;font:600 14px Arial;vertical-align:middle;border-radius:8px;padding:0 7px}
+.filters{gap:8px;scrollbar-width:thin;scrollbar-color:#444 transparent}
+.filters button{min-height:42px;padding:10px 16px}
+#ideas .box p{margin:12px 0 0}
+#ideas .box p:last-of-type{padding-bottom:22px}
+.dinner{margin-top:36px}
+.dinner h2{margin-right:auto}
+/* Training */
+.schedule>.line{gap:14px}
+.schedule>.line h3{flex:auto}
+.schedule button{font-size:13px}
+.schedule>p{max-width:95ch}
+.schedule>p:last-child{margin-bottom:0}
+.week{gap:8px;margin:20px 0 24px;grid-template-columns:repeat(7,minmax(0,1fr))}
+.week button{display:flex;flex-direction:column;justify-content:flex-start;gap:6px;padding:14px 4px;background:#141618;color:#c5c7c9}
+.week button small{margin:0;line-height:1.25;font-weight:400}
+.week button.gym{border-color:#54633e;color:#e5efda}
+.week button.on,.week button.on:hover{color:#12160e;background:var(--l);border-color:var(--l)}
+.week button:hover{border-color:var(--l)}
+.week svg{display:none}
+.exercise{display:grid;grid-template-columns:96px minmax(0,1fr) auto auto;gap:14px}
+.exercise>img{display:block;width:100%;height:66px;object-fit:cover}
+.exercise h3{line-height:1.12}
+.exercise h3 small{font:600 14px Arial;display:inline-block;margin-top:6px;text-transform:none}
+.exercise>button{height:42px;padding:10px 12px}
+.exercise>button[aria-label="Usuń"]{color:#babec2}
+.exercise>button[aria-label="Usuń"]:hover{color:#ff9797;border-color:currentColor}
+.how{grid-column:1/-1}
+.how summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:24px}
+.how summary::-webkit-details-marker{display:none}
+.how summary:after{content:'＋';font-size:19px}
+.how[open] summary:after{content:'−'}
+.how[open]{display:block}
+.how p{max-width:78ch;margin-bottom:0}
+.steps{gap:10px}
+.steps img{border-radius:10px}
+/* Nutrition dashboard */
+.dash,.diary{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:stretch}
+.dash .line:first-child,.diary .box>h3,.journal>.line:first-child{min-height:36px}
+.diary .box>h3,.journal h3{font-size:29px;display:flex;align-items:center}
+.summaryBox,.journal,.history{display:flex;flex-direction:column}
+.summaryBox>details,.history>.actions{margin-top:auto}
+.history>.actions,.summaryBox>details,.diary details{border-top:1px solid var(--b);padding-top:14px}
+.history>.actions{gap:8px}
+.history>.actions small{flex:1;min-width:120px}
+.history .metrics{display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr}
+.history .metrics button{padding:9px 3px}
+.history .pager{padding:14px 0}
+.dial b{font-variant-numeric:tabular-nums}
+.energy h2{margin-bottom:5px}
+.macros small{line-height:1.35}
+.diary .journal{max-height:520px;overflow:auto;scrollbar-width:thin}
+.journal>.entry{flex-wrap:nowrap}
+.emptyLog{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 8px}
+.emptyLog>svg{width:54px;height:54px;padding:14px;border-radius:50%;background:#c2f95712;color:var(--l);margin-bottom:14px}
+.emptyLog h3{font-size:23px}
+.emptyLog p{max-width:30ch;margin-bottom:18px}
+#lookup{align-items:end}
+#amount{padding:9px 12px;border-radius:10px;background:#131517;line-height:1.4}
+#amount small{display:block}
+#lookup input,#lookup select{margin-top:0}
+#lookup label input{margin-top:6px}
+/* Dialogs */
+dialog{max-height:90dvh;scrollbar-width:thin}
+dialog .close{min-width:38px;min-height:38px}
+.fields{gap:14px}
+.fields label,.checks label{margin:0}
+.fields label input,.fields label select{margin-top:7px}
+.fields label input{padding:12px}
+.fields label{line-height:1.3}
+form input[type=checkbox]{min-height:0;width:17px;height:17px}
+#editor{grid-template-columns:1.7fr 1fr 1fr}
+#editor input,#editor select{height:var(--control)}
+#editor label{display:flex;flex-direction:column}
+#done .checks{display:grid;grid-template-columns:minmax(0,1fr) auto}
+#done .checks label{margin:0;flex-wrap:nowrap}
+#done .checks input[type=number]{width:72px}
+#done .checks input[type=checkbox]{flex-shrink:0}
+#toast{width:max-content;max-width:92vw;text-align:center}
+@media(min-width:951px) and (max-width:1080px){
+  .filters button{padding-inline:13px}
+}
+@media(max-width:940px){
+  :root{--pad:18px;--gap:16px}
+  nav,main{width:calc(100% - 40px)}
+  .dash,.diary{display:grid;grid-template-columns:minmax(0,1fr)}
+  .dash .box{padding:var(--pad)}
+  .week button small{display:none}
+  .week svg{display:block}
+  .week button{align-items:center}
+  .split:not(.diary)>.box+.box{margin-top:var(--gap)}
+  .top h1{font-size:47px}
+  .dinner .actions{flex-wrap:wrap}
+}
+@media(max-width:720px){
+  :root{--pad:16px;--gap:14px;--control:44px}
+  nav,main{width:calc(100% - 32px)}
+  nav{grid-template-columns:1fr auto;gap:7px}
+  .tabs{grid-column:1/-1;display:grid;grid-template-columns:1.25fr 1fr 1.15fr .85fr}
+  .tabs button{padding:0 2px;font-size:clamp(11px,3.1vw,13px);white-space:nowrap}
+  .top{margin:26px 0 20px}
+  .top .actions{display:grid;grid-template-columns:1fr 1fr;margin-top:16px}
+  .top .actions button{font-size:13px;padding:9px 4px;gap:6px}
+  .top h1,h1.top{font-size:clamp(35px,10.5vw,46px)}
+  .top label{margin-top:16px}
+  .filters{scrollbar-width:none;margin-bottom:16px}
+  .filters button{font-size:13px;padding:9px 14px}
+  .schedule .line{display:grid;grid-template-columns:1fr}
+  .schedule .actions button{flex:auto;padding-inline:8px}
+  .week{gap:4px;margin:16px 0 20px}
+  .week button{padding:10px 0;border-radius:8px;font-size:11px}
+  .week svg{width:16px;height:16px}
+  .exercise{grid-template-columns:minmax(0,1fr) 40px 40px;gap:10px}
+  .exercise>img,.exercise>button span{display:none}
+  .exercise>button{height:40px;padding:0}
+  .exercise h3{font-size:21px}
+  .schedule h3,.diary .box>h3,.journal h3,.dash h3{font-size:25px}
+  .box p{font-size:14px}
+  .dinner{display:grid;grid-template-columns:1fr auto;margin-top:28px}
+  .dinner h2{font-size:27px}
+  .dinner .actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}
+  .dinner button,.dinner select{font-size:12px;padding:8px}
+  .history .metrics button{font-size:11px}
+  .history .metrics{gap:4px}
+  .energy h2{font-size:34px}
+  .emptyLog{padding:18px 0 4px}
+  .fields{gap:10px}
+  #editor{grid-template-columns:1fr 1fr}
+  #editor label:first-child{grid-column:1/-1}
+  input,form input,form select,.top label input,.history input{font-size:16px}
+  .history input{width:155px}
+  form input[type=date]{flex-basis:100%}
+  #amount{padding:8px}
+  dialog{width:calc(100% - 24px)}
+  dialog h2{font-size:28px;line-height:1.1}
+  dialog .actions button{flex:auto}
+  #toast{bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+@media(max-width:380px){
+  :root{--pad:13px}
+  nav,main{width:calc(100% - 24px)}
+  .history .metrics{grid-template-columns:1fr 1fr}
+  .tabs button{font-size:10px}
+  .top .actions button svg{display:none}
+  .macros{font-size:11px}
+  .macros .dial{--size:62px}
+  .macros .dial b{font-size:13px}
+  .energy h2{font-size:30px}
+  .dinner h2{font-size:24px}
+  .dinner button,.dinner select{font-size:11px}
+}
+/* Keep paired controls on the same baseline. */
+#editor label,#lookup label{justify-content:flex-end}
+#editor label input,#editor label select{margin-top:7px}
+#lookup label{display:flex;flex-direction:column}
+#lookup #amount{display:flex;flex-direction:column;justify-content:center;min-height:var(--control)}
+@media(min-width:851px) and (max-width:940px){.split:not(.diary)>.box+.box{margin-top:0}}
+@media(min-width:721px) and (max-width:940px){.top>label{flex:1;min-width:215px}}
+@media(max-width:720px){.schedule .actions button,.schedule .actions{min-width:0}.week button{min-height:58px}}
+.cue{background:#242b21;border-left:3px solid var(--l);border-radius:0 12px 12px 0;padding:14px 16px;margin:14px 0 18px;line-height:1.55}
+.cue p,.box .cue p{margin:5px 0 0;color:#e0e6dc}
+.how .cue{margin-bottom:0}
+.scanActions,.sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.scanActions{margin:12px 0}
+.scanActions button,.sizes button{padding:10px 4px;min-height:44px}
+.sizes{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fields .sizes button{grid-column:auto;font-size:17px}
+.sizes [aria-pressed=true]{border-color:var(--l);background:#344329;color:var(--l)}
+#totalPreview{margin:0}
+#portionForm input,#portionForm select{height:48px;padding-inline:8px}
+#portionForm label{margin:0}
+#sizeHint{line-height:1.4}
+#portionForm select{font-size:15px}
+#portionForm button:disabled{opacity:.45}
+
+/* Muscle selector */
+#filters {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  overflow:visible;
+  gap:10px;
+  padding:0;
+  margin:0 0 28px;
+}
+#filters button {
+  flex-direction:column;
+  padding:12px 3px;
+  gap:7px;
+  border-radius:14px;
+  background:#1b1d20;
+  color:#e4e6e9;
+  font-size:14px;
+  line-height:1.25;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+#filters svg {width:52px;height:40px}
+#filters .anatomy{overflow:hidden}
+#filters button:first-child svg{width:26px;color:var(--l)}
+#filters button.on {background:#26301e;color:var(--l);border-color:var(--l);box-shadow:inset 0 0 0 1px var(--l)}
+#filters button:hover{border-color:var(--l)}
+.filters:not(#filters) button{flex:0 0 auto}
+.viewfinder video{height:min(48dvh,410px);object-fit:contain}
+.viewfinder::after{inset:10% 8%;border-radius:14px;box-shadow:none;clip-path:none}
+@media(max-width:720px){
+  #filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:22px}
+  #filters button{padding:9px 3px;gap:4px;font-size:13px;border-radius:12px}
+  #filters button:first-child{grid-column:1/-1;flex-direction:row;gap:8px;min-height:42px}
+  #filters button:first-child svg{width:17px;height:17px}
+  #filters svg{height:34px;width:46px}
+  .viewfinder video{width:100%;height:auto;max-height:49dvh}
+}
+.parts{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 24px}
+.parts button{min-height:44px;padding:10px 15px;border-radius:22px;font-size:13px}
+.parts [aria-pressed=true]{color:#111;background:var(--l)}
+#mealSearch,#mealList button,#lunchEdit>*{width:100%}
+#mealList button{justify-content:space-between;margin-top:8px;text-align:left}
+#mealList strong{white-space:nowrap}
+#lunchEdit{display:block}
+#lunchEdit label{display:flex;width:100%;margin:0;gap:8px;padding:8px 0;background:none;color:white;border:0;border-bottom:1px solid var(--b);overflow-wrap:anywhere}
+#lunchEdit label input{margin-left:auto;flex:0 0 94px;text-align:right;padding:8px;background:#121314;border:1px solid var(--b);min-height:42px}
+#lunchEdit label span{width:23px;flex-shrink:0}
+#lunchEdit .row{margin:14px 0}
+#lunchEdit select{flex:1}
+#extraBtn{flex:none;padding:10px}
+.journal .mealDetails,.mealDetails{padding-top:7px;border:0}
+.mealDetails summary{font-size:12px}
+@media(max-width:850px){.parts{display:grid;grid-template-columns:1fr 1fr}.parts button{padding:8px}.parts button:last-child:nth-child(odd){grid-column:1/-1}.dinner{display:grid;grid-template-columns:1fr 1fr}.dinner h2,.dinner .actions{grid-column:1/-1}.dinner .actions{display:grid;grid-template-columns:1fr 1fr}}
+.phoneTools{display:flex;align-items:center;justify-self:end;gap:8px}
+.phoneTools button{padding:10px;min-height:42px}
+.phoneTools button:first-child{color:var(--l)}
+.brandIcon{display:flex;gap:15px;align-items:center;margin-bottom:24px}
+.brandIcon img{width:62px;border-radius:15px}
+.installSteps{padding-left:22px;line-height:1.55;color:#d9dedb}
+.installSteps li{margin:8px 0}
+.installSteps b{color:var(--l)}
+@media(min-width:721px) and (max-width:1070px){.phoneTools span{display:none}.tabs button{padding-inline:9px}}
