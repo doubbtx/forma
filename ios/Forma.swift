@@ -24,7 +24,8 @@ final class CameraBridge: NSObject, WKScriptMessageHandler {
     weak var owner: Trainer?
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true else { return }
-        if message.name == "health", message.body as? String == "read" { owner?.readGarmin() }
+        if message.name == "health", let command = message.body as? String,
+           ["connect", "refresh"].contains(command) { owner?.readHealth(prompt: command == "connect") }
         if message.name == "scanner", message.body as? String == "start" { owner?.openCamera() }
     }
 }
@@ -34,47 +35,113 @@ final class Trainer: UIViewController, WKUIDelegate, WKNavigationDelegate, DataS
     private weak var activeScanner: DataScannerViewController?
 
     private let health = HKHealthStore()
-    func readGarmin() {
-        guard HKHealthStore.isHealthDataAvailable() else { deliver([]); return }
-        let workouts = HKObjectType.workoutType()
-        let energy = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!
-        health.requestAuthorization(toShare: [], read: [workouts, energy]) { [weak self] ok, _ in
-            guard let self = self else { return }
-            guard ok else { self.deliver([]); return }
-            let now = Date()
-            let range = HKQuery.predicateForSamples(withStart: now.addingTimeInterval(-30 * 86400), end: now, options: .strictStartDate)
+    private var reading = false
+
+    @objc private func becameActive() {
+        web.evaluateJavaScript("window.refreshWatch?.()")
+    }
+
+    private func samples(_ type: HKSampleType, since: Date, until: Date) async throws -> [HKSample] {
+        try await withCheckedThrowingContinuation { continuation in
+            let range = HKQuery.predicateForSamples(withStart: since, end: until, options: .strictStartDate)
             let order = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
-            let query = HKSampleQuery(sampleType: workouts, predicate: range, limit: HKObjectQueryNoLimit, sortDescriptors: [order]) { [weak self] _, samples, _ in
-                var rows = [[String: Any]]()
-                for workout in samples as? [HKWorkout] ?? [] {
-                    let source = workout.sourceRevision.source
-                    guard source.bundleIdentifier.lowercased().hasPrefix("com.garmin.") || source.name.lowercased().contains("garmin") else { continue }
-                    let sport: Int
-                    switch workout.workoutActivityType {
-                    case .traditionalStrengthTraining, .functionalStrengthTraining: sport = 0
-                    case .running: sport = 1
-                    case .cycling: sport = 2
-                    case .walking, .hiking: sport = 3
-                    case .swimming: sport = 4
-                    default: sport = 5
-                    }
-                    var row: [String: Any] = ["start": Int(workout.startDate.timeIntervalSince1970.rounded()) * 1000,
-                        "min": max(1, Int((workout.duration / 60).rounded())), "sport": sport, "source": "Garmin · Zdrowie"]
-                    if let kcal = workout.statistics(for: energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()), kcal >= 1 {
-                        row["kcal"] = Int(kcal.rounded())
-                    }
-                    rows.append(row)
-                }
-                self?.deliver(rows)
+            let query = HKSampleQuery(sampleType: type, predicate: range, limit: HKObjectQueryNoLimit, sortDescriptors: [order]) { _, result, error in
+                if let error = error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: result ?? []) }
             }
-            self.health.execute(query)
+            health.execute(query)
         }
     }
 
-    private func deliver(_ rows: [[String: Any]]) {
-        DispatchQueue.main.async { [weak self] in
-            self?.web.callAsyncJavaScript("showImports(rows)", arguments: ["rows": rows], in: nil, in: .page, completionHandler: nil)
+    // HealthKit merges cumulative data using the user's source priority.
+    private func stat(_ type: HKQuantityType, unit: HKUnit, from: Date, to: Date, latest: Bool) async throws -> Double? {
+        try await withCheckedThrowingContinuation { continuation in
+            let range = HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate)
+            let query = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: range,
+                                          options: latest ? .mostRecent : .cumulativeSum) { _, stats, error in
+                if let error = error { continuation.resume(throwing: error); return }
+                let quantity = latest ? stats?.mostRecentQuantity() : stats?.sumQuantity()
+                continuation.resume(returning: quantity?.doubleValue(for: unit))
+            }
+            health.execute(query)
         }
+    }
+
+    func readHealth(prompt: Bool) {
+        guard !reading else { return }
+        guard HKHealthStore.isHealthDataAvailable() else { deliver([], [:], true); return }
+        reading = true
+        Task { @MainActor in
+            defer { reading = false }
+            let workouts = HKObjectType.workoutType()
+            let sleep = HKCategoryType(.sleepAnalysis)
+            let energy = HKQuantityType(.activeEnergyBurned)
+            let metrics: [(String, HKQuantityType, HKUnit, Bool)] = [
+                ("steps", HKQuantityType(.stepCount), .count(), false),
+                ("km", HKQuantityType(.distanceWalkingRunning), .meterUnit(with: .kilo), false),
+                ("active", energy, .kilocalorie(), false),
+                ("pulse", HKQuantityType(.heartRate), HKUnit.count().unitDivided(by: .minute()), true),
+                ("rest", HKQuantityType(.restingHeartRate), HKUnit.count().unitDivided(by: .minute()), true),
+                ("kg", HKQuantityType(.bodyMass), .gramUnit(with: .kilo), true)
+            ]
+            if prompt {
+                var types: Set<HKObjectType> = [workouts, sleep]
+                for metric in metrics { types.insert(metric.1) }
+                do { try await health.requestAuthorization(toShare: [], read: types) }
+                catch { deliver([], [:], true); return }
+            }
+            let now = Date(), calendar = Calendar.current
+            let midnight = calendar.startOfDay(for: now)
+            var day: [String: Double] = [:]
+            for (key, type, unit, latest) in metrics {
+                if let value = try? await stat(type, unit: unit, from: midnight, to: now, latest: latest) {
+                    day[key] = value
+                }
+            }
+            // Merge overlapping sleep stages from devices reporting the same night.
+            let evening = calendar.date(byAdding: .hour, value: -6, to: midnight)!
+            if let data = try? await samples(sleep, since: evening, until: now) {
+                var cursor = evening, seconds: TimeInterval = 0
+                for case let segment as HKCategorySample in data.reversed() {
+                    guard [HKCategoryValueSleepAnalysis.asleepUnspecified, .asleepCore, .asleepDeep, .asleepREM]
+                        .contains(where: { $0.rawValue == segment.value }) else { continue }
+                    let end = min(segment.endDate, now)
+                    seconds += max(0, end.timeIntervalSince(max(cursor, segment.startDate)))
+                    cursor = max(cursor, end)
+                }
+                if seconds > 0 { day["sleep"] = seconds / 60 }
+            }
+            let start = calendar.date(byAdding: .day, value: -29, to: midnight)!
+            let data = try? await samples(workouts, since: start, until: now)
+            var rows = [[String: Any]]()
+            for case let workout as HKWorkout in data ?? [] {
+                let sport: Int
+                switch workout.workoutActivityType {
+                case .traditionalStrengthTraining, .functionalStrengthTraining: sport = 0
+                case .running: sport = 1
+                case .cycling: sport = 2
+                case .walking, .hiking: sport = 3
+                case .swimming: sport = 4
+                default: sport = 5
+                }
+                let source = workout.sourceRevision.source
+                let label = workout.sourceRevision.productType?.hasPrefix("Watch") == true && source.bundleIdentifier.hasPrefix("com.apple.") ? "Apple Watch" : source.name
+                var row: [String: Any] = ["start": Int(workout.startDate.timeIntervalSince1970.rounded()) * 1000,
+                    "min": max(1, Int((workout.duration / 60).rounded())), "sport": sport, "source": label]
+                if let kcal = workout.statistics(for: energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()), kcal >= 1 {
+                    row["kcal"] = Int(kcal.rounded())
+                }
+                if let meters = workout.totalDistance?.doubleValue(for: .meter()) {
+                    row["km"] = (meters / 10).rounded() / 100
+                }
+                rows.append(row)
+            }
+            deliver(rows, day, data == nil && day.isEmpty)
+        }
+    }
+
+    private func deliver(_ rows: [[String: Any]], _ day: [String: Double], _ failed: Bool) {
+        web.callAsyncJavaScript("receiveHealth(rows, day, failed)", arguments: ["rows": rows, "day": day, "failed": failed], in: nil, in: .page, completionHandler: nil)
     }
 
     override func loadView() {
@@ -89,6 +156,7 @@ final class Trainer: UIViewController, WKUIDelegate, WKNavigationDelegate, DataS
         web.isOpaque = false
         web.backgroundColor = UIColor(white: 0.065, alpha: 1)
         view = web
+        NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") {
             web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         }

@@ -1021,31 +1021,33 @@ const sports=['Siłownia','Bieganie','Rower','Spacer','Pływanie','Inny trening'
 const effort=[[3,3.5,6],[6.5,8.5,11],[4,6.8,10],[2.5,3.8,5],[4.8,6,9.8],[3,5,8]]
 function weightAt(date){
  const last=Object.keys(db.weights).filter(d=>d<=date).sort().pop()
- return +(db.weights[last]||db.person?.kg||'')||''
+ return +(db.weights[date]||db.watchDays?.[date]?.kg||db.weights[last]||db.person?.kg||'')||''
 }
 function burnSum(rows){return rows.reduce((a,x)=>a+x.kcal,0)}
 function burns(date){return db.burn.filter(x=>x.date===date)}
 function dailyEnergy(date=today()){
  const p=db.person,kg=weightAt(date),extra=burnSum(burns(date))
  if(!p||!db.flexKcal||!kg)return {goal:db.goal,extra}
- const base=energyEstimate({...p,kg,act:0}).maintenance
- const goal=round((base+extra)*[1,.9,1.07][p.target])
+ const estimate=energyEstimate({...p,kg,act:0}),base=estimate.maintenance
+ const active=db.watchDays?.[date]?.active||0
+ const watch=active?round(estimate.base+active):0
+ const goal=round(Math.max(base+extra,watch)*[1,.9,1.07][p.target])
  if(goal<1400||(+p.target===1&&kg/(p.cm/100)**2<18.5))return {goal:db.goal,extra}
- return {goal,base,extra}
+ return {goal,base,extra,watch}
 }
 function toggleBurn(on){
  db.flexKcal=on;snapshotEnergy()
  save();render()
 }
 function burnPanel(){
- const {base,extra,goal}=dailyEnergy()
+ const {base,extra,goal,watch}=dailyEnergy()
  return `<section class="box burnBox"><div class="line actions"><h3>Energia z treningów</h3><button class=on onclick="burnEditor()">+ Aktywność</button></div>
- <div class=burnNumbers><div><small>Aktywne dzisiaj</small><b>${extra} kcal</b></div><div><small>Cel żywieniowy</small><b>${goal} kcal</b></div></div>
- ${base?`<small>Baza ${base} + treningi ${extra} kcal · ${['utrzymanie','redukcja −10%','masa +7%'][db.person.target]}</small>`:'<small>Stały cel. Treningi nie zwiększają limitu.</small>'}
- <div class="row actions"><button onclick="burnSettings()">${base?'Cel dynamiczny':'Ustaw cel dynamiczny'}</button><button onclick="garminBox()">Garmin</button></div></section>`
+ <div class=burnNumbers><div><small>Treningi dzisiaj</small><b>${extra} kcal</b></div><div><small>Cel żywieniowy</small><b>${goal} kcal</b></div></div>
+ ${base?`<small>${watch>base+extra?'Spoczynek + aktywność ze Zdrowia · '+watch:'Baza '+base+' + treningi '+extra} kcal · ${['utrzymanie','redukcja −10%','masa +7%'][db.person.target]}</small>`:'<small>Stały cel. Treningi nie zwiększają limitu.</small>'}
+ <div class="row actions"><button onclick="burnSettings()">${base?'Cel dynamiczny':'Ustaw cel dynamiczny'}</button><button onclick="watchBox()">Zegarki${pendingWatch.length?" · "+pendingWatch.length:""}</button></div>${watchSummary()}</section>`
 }
 function burnSettings(){
- popup('Cel kalorii',`<p>Stały cel może już obejmować treningi. W trybie dynamicznym zastępujemy wybrany poziom aktywności bazą siedzącą (spoczynek × 1,2). Dodajemy aktywne kcal z zapisanych treningów i stosujemy wybrany cel żywieniowy.</p><p>Szacunek najlepiej pasuje do pracy siedzącej. Pomija dodatkowy ruch w pracy. W dni bez wpisów zostaje sama baza z korektą celu.</p>
+ popup('Cel kalorii',`<p>Stały cel może już obejmować treningi. W trybie dynamicznym zastępujemy wybrany poziom aktywności bazą siedzącą (spoczynek × 1,2). Dodajemy aktywne kcal z zapisanych treningów i stosujemy wybrany cel żywieniowy.</p><p>Bez danych z zegarka jest to szacunek dla pracy siedzącej. Jeśli Zdrowie Apple podaje aktywne kcal dnia, porównujemy spoczynek plus te kcal z bazą siedzącą plus treningi. Wybieramy wyższą wartość i korygujemy ją o cel tylko raz.</p>
  ${db.person?`<p>Waga do obliczeń · ${weightAt(today())} kg. Jeśli wynik spadnie poniżej 1400 kcal lub przy redukcji BMI spadnie poniżej 18,5, pozostanie stały cel.</p><button class=on onclick="modal.close();toggleBurn(true)">Włącz cel dynamiczny</button>`:'<button class=on onclick="calculator()">Najpierw oblicz cel z profilu</button>'}
  <button onclick="modal.close();toggleBurn(false)">Stały · ${db.goal} kcal</button>`)
 }
@@ -1053,15 +1055,13 @@ function burnHistory(start,end){
  const rows=db.burn.map((x,i)=>({...x,i})).filter(x=>x.date>=start&&x.date<=end).sort((a,b)=>b.date.localeCompare(a.date))
  return `<section class="box burnBox"><div class="line actions"><h3>Aktywne kcal · ${burnSum(rows)}</h3><button onclick="burnEditor()">+ Aktywność</button></div>
  <small>${rows.reduce((s,x)=>s+x.min,0)} min w okresie · Serie zapisujesz oddzielnie w planie.</small>
- <div class=burnList>${rows.map(x=>`<div class=line><div><b>${sports[x.sport]} · ${x.kcal} kcal</b><br><small>${dayKey(x.date)} · ${x.min} min · ${x.source}${x.km?' · '+x.km+' km':''}${x.hr?' · '+x.hr+' bpm':''}</small></div><button onclick="removeBurn(${x.i})">Usuń</button></div>`).join('')}</div></section>`
+ <div class=burnList>${rows.map(x=>`<div class=line><div><b>${sports[x.sport]} · ${x.kcal} kcal</b><br><small>${dayKey(x.date)} · ${x.min} min · ${esc(x.source)}${x.km?' · '+x.km+' km':''}${x.hr?' · '+x.hr+' bpm':''}</small></div><button onclick="removeBurn(${x.i})">Usuń</button></div>`).join('')}</div></section>`
 }
 function dropBurn(i){
  const [x]=db.burn.splice(i,1)
+ if(x.key)(db.hiddenWatch??=[]).push(x.key)
  db.runs=db.runs.filter(r=>r[2]!==x.id)
- if(db.burnBase?.[x.date]){
- const {base,target}=db.burnBase[x.date]
- db.dailyGoals[x.date]=round((base+burnSum(burns(x.date)))*[1,.9,1.07][target])
- }
+ recalcBurn(x.date)
 }
 function removeBurn(i){
  if(!confirm('Usunąć aktywność i powiązany wpis biegu?'))return
@@ -1078,9 +1078,9 @@ function burnEditor(seed={}){
  <label>Waga (kg)<input name=kg type=number min=1 max=500 step=0.1 value="${weightAt(date)}"></label>
  <label>Aktywne kcal<input type=number name=active placeholder="Oblicz z czasu" min=1 max=20000 value="${seed.kcal||''}"></label>
  <div class="wide energyGuide"><strong aria-live=polite id=burnPreview></strong>
- <div>${seed.source||'Ręcznie'}${seed.km?' · '+seed.km+' km':''}${seed.hr?' · '+seed.hr+' bpm':''}</div>
+ <div>${esc(seed.source||'Ręcznie')}${seed.km?' · '+seed.km+' km':''}${seed.hr?' · '+seed.hr+' bpm':''}</div>
  <small>Wpisz tylko aktywne kcal z zegarka lub zostaw puste. Szacunek z czasu to (MET − 1) × 3,5 × kg × min / 200. Odejmujemy spoczynek. Nie dodawaj ponownie kalorii z tego samego treningu.</small></div>
- <button class=on>Zapisz trening</button><button type=button onclick="garminBox()">Import z Garmin</button></form>`)
+ <button class=on>Zapisz trening</button><button type=button onclick="watchBox()">Import z zegarka</button></form>`)
  const f=document.getElementById('burnForm'),e=f.elements
  function preview(){
  const met=effort[e.sport.value][e.level.value]
@@ -1104,29 +1104,110 @@ function burnEditor(seed={}){
  if(old&&!confirm('Podobny trening jest już zapisany. Zastąpić poprzedni wpis?'))return
  if(!old&&same.length&&!confirm('Masz już ten rodzaj aktywności w tym dniu. Dodać osobny trening?'))return
  if(old)dropBurn(db.burn.indexOf(old))
+ if(seed.conflict&&!same.length&&!confirm('Ten czas pokrywa się z innym treningiem. Dodać osobny wpis?'))return
+ pendingWatch=pendingWatch.filter(x=>'watch-'+x.start!==key)
  const id='burn-'+Date.now()
  db.burn.push({id,date,sport,min,kcal,key,source:seed.source||'Ręcznie',km:seed.km,hr:seed.hr})
  if(sport===1)db.runs.push([date,min,id])
- if(date!==today()&&db.burnBase?.[date]){
- const {base,target}=db.burnBase[date]
- db.dailyGoals[date]=round((base+burnSum(burns(date)))*[1,.9,1.07][target])
- }
+ recalcBurn(date)
  snapshotEnergy();save();modal.close();render();msg('Zapisano · '+kcal+' kcal')
  }
 }
-function garminBox(){
- popup('Garmin Connect',`<p>W Garmin Connect w przeglądarce otwórz trening, wybierz koło zębate → Eksportuj do TCX. Wczytaj plik i wybierz trening. Sprawdź rodzaj sportu oraz czy kalorie w pliku są całkowite, czy aktywne. Dane pozostają na urządzeniu.</p>
- <label class=burnFile>Wybierz plik TCX<input type=file accept=".tcx,application/xml,text/xml" id=tcxFile></label>
+let pendingWatch=[],syncRunning=false,lastSyncTry=0,watchError=''
+function watchBridge(){return window.webkit?.messageHandlers?.health}
+function refreshWatch(prompt=false){
+ if(!watchBridge()||syncRunning||!db.watchAuto)return
+ if(!prompt&&Date.now()-lastSyncTry<15000)return
+ syncRunning=true;lastSyncTry=Date.now();watchError=''
+ watchBridge().postMessage(prompt?'connect':'refresh')
+ const status=document.getElementById('watchStatus')
+ if(status)status.textContent='Odczyt ze Zdrowia Apple…'
+}
+function toggleWatch(){
+ if(db.watchAuto){
+ db.watchAuto=false;pendingWatch=[];watchError=''
+ save();watchBox();return
+ }
+ db.watchAuto=true;save();watchBox();refreshWatch(true)
+}
+function watchSummary(){
+ const data=db.watchDays?.[today()]
+ if(!data)return ''
+ const tiles=[['steps','Kroki',''],['km','Marsz i bieg',' km'],['active','Aktywne',' kcal'],['sleep','Sen od 18:00',' min'],['pulse','Ostatni puls',' bpm'],['rest','Spoczynkowe',' bpm'],['kg','Waga',' kg']]
+ return `<div class=watchGrid>${tiles.filter(([k])=>Number.isFinite(data[k])).map(([k,label,unit])=>`<div><small>${label}</small><b>${k==='sleep'?Math.floor(data[k]/60)+' h '+data[k]%60+' min':data[k].toLocaleString('pl-PL')+unit}</b></div>`).join('')}</div><small>Zdrowie Apple · ${new Date(data.time).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</small>`
+}
+function receiveHealth(rows,day,failed){
+ syncRunning=false
+ if(!db.watchAuto)return
+ watchError=failed?'Nie udało się odczytać danych. Odblokuj telefon i sprawdź zgody w Zdrowiu.':''
+ const dates=db.watchDays??={}
+ const summary={}
+ for(const [key,value] of Object.entries(day)){
+ if(['steps','km','pulse','active','sleep','rest','kg'].includes(key)&&Number.isFinite(value)&&value>=0)
+ summary[key]=['km','kg'].includes(key)?round(value*100)/100:round(value)
+ }
+ if(Object.keys(summary).length)dates[today()]={...summary,time:Date.now()}
+ for(const d of Object.keys(dates))if(d<shiftDate(today(),-29))delete dates[d]
+ pendingWatch=[]
+ let added=0
+ const sources=new Set()
+ for(const row of rows){
+ const {start,sport,min,kcal}=row,date=new Date(start).toLocaleDateString('sv-SE')
+ if(!Number.isFinite(start)||start>Date.now()||min<1||min>1440||!sports[sport])continue
+ const key='watch-'+start,source=String(row.source||'Zdrowie Apple').slice(0,65)
+ sources.add(source)
+ if(db.burn.some(x=>x.key===key)||db.hiddenWatch?.includes(key))continue
+ const conflict=db.burn.some(x=>{
+ const stamp=Number(x.key?.split('-')[1])
+ if(!stamp)return x.date===date&&x.sport===sport
+ return start<stamp+x.min*60000&&stamp<start+min*60000
+ })||(sport===1&&db.runs.some(r=>!r[2]&&r[0]===date))
+ if(conflict||!(kcal>0&&kcal<=20000)){pendingWatch.push({...row,source,conflict});continue}
+ db.burn.push({id:key,key,date,sport,min,kcal,source,km:row.km})
+ if(sport===1)db.runs.push([date,min,key])
+ recalcBurn(date)
+ added++
+ }
+ if(!failed){
+ db.watchSources=[...sources]
+ db.watchLast=Date.now()
+ if(!sources.size&&!Object.keys(summary).length)watchError='Brak danych. Sprawdź, czy aplikacja zegarka zapisuje dane w Zdrowiu i czy FORMA ma pozwolenie na odczyt.'
+ }
+ snapshotEnergy();save()
+ if(!modal.open||document.getElementById('watchStatus')){
+ if(!app.querySelector('input:focus,select:focus'))render()
+ if(document.getElementById('watchStatus'))watchBox()
+ }else modal.addEventListener('close',()=>render(),{once:true})
+ if(added)msg('Dodano treningi · '+added)
+}
+function recalcBurn(date){
+ const saved=db.burnBase?.[date]
+ if(saved)db.dailyGoals[date]=round(Math.max(saved.base+burnSum(burns(date)),saved.watch||0)*[1,.9,1.07][saved.target])
+}
+function watchBox(){
+ const native=watchBridge()
+ popup('Zegarki i aplikacje',`${native?`<p>Połącz aplikację zegarka ze Zdrowiem Apple. FORMA rozpoznaje źródła treningów z ostatnich 30 dni. Po włączeniu pobiera dane przy otwarciu i po powrocie do aplikacji.</p>
+ <button class=on onclick="toggleWatch()">${db.watchAuto?'Wyłącz odświeżanie':'Włącz automatyczny odczyt'}</button>
+ ${db.watchAuto?'<button onclick="lastSyncTry=0;refreshWatch()">Odśwież</button>':''}
+ <p id=watchStatus aria-live=polite>${syncRunning?'Odczyt…':watchError||(!db.watchAuto?'Odczyt wyłączony. Zapisane wpisy pozostają w historii.':db.watchLast?'Ostatni odczyt · '+new Date(db.watchLast).toLocaleString('pl-PL'):'')}</p>
+ ${db.watchSources?.length?`<div class=energyGuide>Źródła treningów · ${db.watchSources.map(esc).join(', ')}</div>`:''}
+ ${watchSummary()}
+ <p>Dane zostają na urządzeniu. W Zdrowiu wybierasz uprawnienia. Treningi bez aktywnych kcal lub z nakładającym się czasem wymagają sprawdzenia.</p>
+ <div id=watchQueue></div>`:`<p>W przeglądarce wybierz plik z aplikacji zegarka, np. Garmin, Polar, Suunto lub COROS. FORMA rozpozna producenta, jeśli plik zawiera tę informację.</p>
+ <small>Automatyczny odczyt ze Zdrowia Apple wymaga natywnej wersji iOS. Safari i skrót na ekranie początkowym nie mają tego dostępu.</small>`}
+ <h3>Import treningu</h3><p>Wyeksportuj trening jako FIT lub TCX. Sprawdź, czy kalorie są całkowite, czy aktywne. Plik jest przetwarzany lokalnie.</p>
+ <label class=burnFile>Wybierz plik FIT lub TCX<input type=file accept=".fit,.tcx,application/xml,text/xml,application/octet-stream" id=tcxFile></label>
  <div id=importResult aria-live=polite></div>
- ${window.webkit?.messageHandlers?.health?'<p>Możesz też zezwolić Garmin Connect na zapis treningów w Zdrowiu Apple i zsynchronizować zegarek. FORMA odczyta treningi Garmin z ostatnich 30 dni.</p><button class=on onclick="window.webkit.messageHandlers.health.postMessage(\'read\')">Pobierz ze Zdrowia Apple</button>':''}
- <p>Bez pliku możesz przepisać czas i aktywne kcal z zegarka.</p><button onclick="burnEditor()">Wpisz ręcznie</button>`)
+ <button onclick="burnEditor()">Wpisz ręcznie</button>`)
+ if(native&&pendingWatch.length)showImports(pendingWatch,'watchQueue')
  document.getElementById('tcxFile').onchange=async event=>{
  const file=event.target.files[0]
  if(!file)return
  try{
  if(file.size>25000000)throw Error()
- showImports(parseTCX(await file.text()))
- }catch{alert('Nie udało się odczytać treningu. Wybierz plik TCX do 25 MB.')}
+ const rows=/\.fit$/i.test(file.name)?await window.readFit(await file.arrayBuffer()):parseTCX(await file.text())
+ if(event.target.isConnected)showImports(rows)
+ }catch{alert('Nie udało się odczytać treningu. Wybierz plik FIT lub TCX do 25 MB.')}
  }
 }
 function parseTCX(xml){
@@ -1142,11 +1223,11 @@ function parseTCX(xml){
  const total=laps.every(l=>+value(l,'Calories')>0)?round(sum('Calories')):0
  const sport=['','Running','Biking'].indexOf(a.getAttribute('Sport'))
  const hr=round(laps.reduce((s,l)=>s+Number(value(l,'AverageHeartRateBpm')||0)*Number(value(l,'TotalTimeSeconds')),0)/(60*min))
- return {start,min,km,total,sport:sport<1?5:sport,hr:Number.isFinite(hr)?hr:0,source:'Garmin TCX'}
+ return {start,min,km,total,sport:sport<1?5:sport,hr:Number.isFinite(hr)?hr:0,file:true,source:((items(a,'Creator')[0]&&value(items(a,'Creator')[0],'Name'))||'Zegarek').trim().slice(0,40).replace(/\s+/g,' ')+' · TCX'}
  })
 }
-function showImports(rows){
- const box=document.getElementById('importResult')
+function showImports(rows,target='importResult'){
+ const box=document.getElementById(target)
  if(!box)return
  box.textContent=''
  for(const row of rows){
@@ -1155,22 +1236,23 @@ function showImports(rows){
  const key='watch-'+row.start
  const btn=document.createElement('button')
  btn.disabled=db.burn.some(x=>x.key===key)
- btn.textContent=dayKey(date)+' · '+sports[row.sport]+' · '+row.min+' min'+(row.total?' · '+row.total+' kcal w pliku':'')+(btn.disabled?' ✓':' →')
+ btn.textContent=(row.conflict?'Sprawdź duplikat · ':'')+row.source+' · '+dayKey(date)+' · '+sports[row.sport]+' · '+row.min+' min'+(row.total?' · '+row.total+' kcal w pliku':'')+(btn.disabled?' ✓':' →')
  btn.onclick=()=>burnEditor({...row,date,key})
  box.append(btn)
  }
- if(box.children.length===1&&!box.firstChild.disabled&&rows[0].source==='Garmin TCX'){box.firstChild.click();return}
+ if(box.children.length===1&&!box.firstChild.disabled&&rows[0].file){box.firstChild.click();return}
  if(!box.children.length)box.textContent='Brak dostępnych treningów. Sprawdź plik lub pozwolenia w Zdrowiu.'
 }
 
 function snapshotEnergy(){
- const {goal,base}=dailyEnergy()
+ const {goal,base,watch}=dailyEnergy()
  db.dailyGoals[today()]=goal
  db.burnBase??={}
- if(base)db.burnBase[today()]={base,target:db.person.target}
+ if(base)db.burnBase[today()]={base,watch,target:db.person.target}
  else delete db.burnBase[today()]
 }
 if(db.setupPending)configure();else enterApp()
+refreshWatch()
 
 
 function codeFromCamera(value){

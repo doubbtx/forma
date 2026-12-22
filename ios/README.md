@@ -18,6 +18,12 @@ Projekt źródłowy dla iOS 16 lub nowszego, wymaga kompilacji i podpisania. W t
 
 [Dokumentacja TestFlight](https://developer.apple.com/testflight/)
 
-## Treningi Garmin
+## Zegarki i Zdrowie Apple
 
-Włącz udostępnianie treningów i energii aktywnej przez Garmin Connect w Zdrowiu Apple. Po synchronizacji zegarka wybierz Dzisiaj → Garmin → Pobierz ze Zdrowia Apple. FORMA prosi o odczyt danych i pokazuje treningi ze źródła Garmin z ostatnich 30 dni. Wybierz wpis i potwierdź kalorie. Przy braku energii aktywnej podaj ją ręcznie lub skorzystaj z oszacowania. Import uruchamiasz na żądanie. Ten wariant wymaga podpisania z HealthKit i sprawdzenia na urządzeniu.
+1. Włącz zapis treningów i innych wybranych danych w Zdrowiu Apple w aplikacji producenta. Zsynchronizuj zegarek z telefonem. Sprawdź w Zdrowiu, czy widać nowe treningi.
+2. W podpisanej aplikacji FORMA wybierz **Dzisiaj → Zegarki → Włącz automatyczny odczyt**. Zezwól na odczyt wybranych danych. FORMA nie zapisuje danych w Zdrowiu.
+3. Przy uruchomieniu i powrocie na pierwszy plan aplikacja odświeża dane. Krótkie przełączenia w ciągu 15 sekund są pomijane. FORMA rozpoznaje źródło treningu, którym może być też aplikacja pośrednicząca. Nie jest wymagane parowanie Bluetooth z FORMĄ.
+4. Treningi z ostatnich 30 dni z energią aktywną są importowane automatycznie. Sprawdź propozycje bez kalorii lub z nakładającym się czasem. Dane dnia pochodzą ze Zdrowia i mogą uwzględniać też telefon. Pola bez danych są pomijane. Sen obejmuje okres od 18.00 poprzedniego dnia.
+5. Odczyt można wyłączyć w tym samym oknie. Uprawnieniami zarządzasz w Zdrowiu. Wyłączenie pozostawia zaimportowane dane w aplikacji. Usunięcie treningu w Zdrowiu nie usuwa wpisu z FORMY.
+
+Wymagany jest profil podpisujący z HealthKit. Testy JS symulują odpowiedzi HealthKit. Na fizycznym iPhonie sprawdź dostęp częściowy i odmowę zgody, dwa źródła, ponowne otwarcie, działanie po zablokowaniu telefonu i wyłączenie odczytu.

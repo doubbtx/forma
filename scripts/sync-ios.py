@@ -6,7 +6,7 @@ root = Path(__file__).resolve().parents[1]
 src = root / 'web'
 dst = root / 'ios' / 'Web'
 dst.mkdir(exist_ok=True)
-for pattern in ('*.css', '*.jpg', '*.ttf', '*.txt', 'icons.js', 'zxing.js'):
+for pattern in ('*.css', '*.jpg', '*.ttf', '*.txt', 'icons.js', 'zxing.js', 'fit.js'):
     for path in src.glob(pattern):
         shutil.copyfile(path, dst / path.name)
 js = (src / 'app.js').read_text(encoding='utf8')

@@ -47,7 +47,7 @@
  GENERATE_INFOPLIST_FILE = YES;
  INFOPLIST_KEY_CFBundleDisplayName = FORMA;
  CODE_SIGN_ENTITLEMENTS = FORMA.entitlements;
- INFOPLIST_KEY_NSHealthShareUsageDescription = "FORMA odczytuje treningi Garmin oraz ich energię aktywną do dziennika treningów i obliczania celu kalorii.";
+ INFOPLIST_KEY_NSHealthShareUsageDescription = "FORMA odczytuje treningi, kroki, dystans, energię aktywną, puls, sen i masę ciała do podsumowania dnia oraz celu kalorii.";
  INFOPLIST_KEY_NSCameraUsageDescription = "Aparat służy do odczytu kodów produktów spożywczych.";
  INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Wybierz zdjęcie kodu produktu do odczytania.";
  INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -69,7 +69,7 @@
  GENERATE_INFOPLIST_FILE = YES;
  INFOPLIST_KEY_CFBundleDisplayName = FORMA;
  CODE_SIGN_ENTITLEMENTS = FORMA.entitlements;
- INFOPLIST_KEY_NSHealthShareUsageDescription = "FORMA odczytuje treningi Garmin oraz ich energię aktywną do dziennika treningów i obliczania celu kalorii.";
+ INFOPLIST_KEY_NSHealthShareUsageDescription = "FORMA odczytuje treningi, kroki, dystans, energię aktywną, puls, sen i masę ciała do podsumowania dnia oraz celu kalorii.";
  INFOPLIST_KEY_NSCameraUsageDescription = "Aparat służy do odczytu kodów produktów spożywczych.";
  INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Wybierz zdjęcie kodu produktu do odczytania.";
  INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

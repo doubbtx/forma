@@ -33,3 +33,11 @@ Dziennik jest zapisywany lokalnie w przeglądarce lub aplikacji. Wpisy nie synch
 
 - Zdjęcia ćwiczeń pochodzą z [Free Exercise DB](https://github.com/yuhonas/free-exercise-db).
 - [Barlow Condensed](web/OFL.txt), [Lucide](web/license.txt) i [ZXing](web/zxing-license.txt) mają odrębne licencje.
+
+## Zegarki i aktywność
+
+W sekcji **Dzisiaj → Zegarki** wybierz wyeksportowany plik treningowy FIT lub TCX do 25 MB. Przed zapisem zweryfikuj rodzaj aktywności i sposób raportowania kalorii przez producenta. Pliki są przetwarzane lokalnie. Odczyt ze Zdrowia Apple jest dostępny wyłącznie w projekcie natywnym iOS. Wersja przeglądarkowa i skrót z Safari wymagają importu pliku lub ręcznego wpisu.
+
+Domyślny cel kalorii jest stały. Opcjonalny cel dynamiczny porównuje bazę siedzącą plus treningi ze spoczynkiem plus aktywne kcal dnia ze Zdrowia. Wybiera większy szacunek i stosuje korektę celu raz. Dane z urządzeń oraz wyliczenia na podstawie MET są przybliżone.
+
+Plik web/fit.js jest dołączony. Aby odtworzyć go po zmianie scripts/fit.mjs, uruchom npm ci, npm run build:fit oraz npm run sync:ios. [Licencje czytnika FIT](web/fit-LICENSE.txt).

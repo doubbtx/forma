@@ -444,3 +444,8 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
 .burnList .line,#importResult button{padding-block:12px;border-top:1px solid #ffffff18}
 .burnFile input,#importResult button{display:block;width:100%;margin-block:10px}
 #burnForm .wide{grid-column:1/-1}
+.watchGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-block:12px}
+.watchGrid div{background:#ffffff08;padding:10px;border-radius:12px;display:grid;gap:6px}
+.watchGrid b{color:#c3fa58;font-size:17px}
+#watchQueue{max-height:260px;overflow:auto}
+#watchQueue button{width:100%;margin-bottom:6px;white-space:normal}
