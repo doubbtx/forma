@@ -23,7 +23,7 @@ Spięcia brzucha|Bez sprzętu|0|Połóż się na plecach i zegnij kolana. Z wyde
 Deska|Bez sprzętu|0|Oprzyj przedramiona pod barkami i palce stóp na podłodze. Napnij brzuch i pośladki, utrzymuj prostą linię ciała i oddychaj równomiernie.
 Odwrotne spięcia brzucha|Bez sprzętu|1|Połóż się na plecach, unieś ugięte nogi. Podwiń miednicę, delikatnie odrywając biodra od podłoża. Powoli wróć bez zamachu.`.split('\n').map(x=>x.split('|'))
 const groups=['Wszystkie','Klatka piersiowa','Plecy','Nogi','Barki','Ramiona','Brzuch'],days=['Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota','Niedziela'],icon=n=>'<i data-lucide="'+n+'"></i>',icons=()=>lucide.createIcons(),group=i=>i>=60?[5,5,5,1,1,1,1,2,2,3,3,3,4,4,4,6,6][i-60]:i>=27?[3,2,3,3,3,2,5,5,2,3,4,6,4,3,4,5,1,1,2,2,2,3,3,3,4,2,5,5,5,6,6,6,6][i-27]:i>=24?(i===26?2:3):i<9?1:2+Math.floor((i-9)/3),db={likes:[],plan:[],food:{},goal:2000,...JSON.parse(localStorage.forma||"{}")},save=()=>localStorage.forma=JSON.stringify(db),unit=i=>i===22?'sek.':'powt.',esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;'),options=d=>days.map((x,j)=>`<option value="${j}" ${j===d?'selected':''}>${x}</option>`).join('')
-let page=5,g=1,q='',day=(new Date().getDay()+6)%7,timer
+let newerTab=false,page=5,g=1,q='',day=(new Date().getDay()+6)%7,timer
 function msg(t){toast.innerText=t;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,2400)}
 function go(n){selectedPart='';page=n;q='';g=n===3?0:1;render();scrollTo(0,0)}
 function render(){
@@ -208,14 +208,18 @@ function weightEditor(date=today()){
  kg.inputMode='decimal'
  dt.onchange=()=>{kg.value=db.weights[dt.value]??'';document.getElementById('measureNote').textContent=kg.value?'Zapis zastąpi pomiar z tego dnia.':'Pomiar pojawi się na wykresie.'}
  dt.onchange()
- f.onsubmit=e=>{e.preventDefault();db.weights[dt.value]=+kg.value;selectedWeight=dt.value
+ f.onsubmit=e=>{e.preventDefault();if(db.shortcutWeight)delete db.shortcutWeight[dt.value];db.weights[dt.value]=+kg.value;selectedWeight=dt.value
  if(dt.value<progressData().start)spanDays=0
  save();modal.close();render();msg('Zapisano pomiar')}
 }
 function removeProgress(i){
  const item=progressRows[i]
  if(!item||!confirm('Usunąć wpis z dnia '+dayKey(item.date)+'?'))return
- if(item.kind==='weight')delete db.weights[item.date]
+ if(item.kind==='weight'){
+ delete db.weights[item.date]
+ if(db.shortcutWeight)delete db.shortcutWeight[item.date]
+ if(db.watchDays?.[item.date])delete db.watchDays[item.date].kg
+ }
  else if(item.kind==='runs'&&db.runs[item.id][2]&&db.burn.some(x=>x.id===db.runs[item.id][2]))dropBurn(db.burn.findIndex(x=>x.id===db.runs[item.id][2]))
  else db[item.kind].splice(item.id,1)
  save();render()
@@ -307,14 +311,14 @@ calc.oninput=()=>estimate.innerHTML=''
 calc.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(e.target)),{goal}=energyEstimate(p)
 if(goal<1400||(+p.target===1&&p.kg/(p.cm/100)**2<18.5)){estimate.innerText='Dla tych danych skonsultuj cel z dietetykiem.';return}
 estimate.innerHTML=`${energySteps(p)}<h3>Twój cel · ${goal} kcal</h3><p>To punkt wyjścia. Obserwuj samopoczucie i trend wagi.</p><button id=applyGoal class=on>Zastosuj cel</button>`
-applyGoal.onclick=()=>{db.goal=goal;db.person=p;snapshotEnergy();save();modal.close();render()}}}
+applyGoal.onclick=()=>{resetSmart();db.goal=goal;db.person=p;snapshotEnergy();save();modal.close();render()}}}
 function food(){
 let date=new Date().toLocaleDateString('pl-PL');log=db.food[date]??=[]
 let sums=[1,2,3,4].map(j=>round(log.reduce((s,x)=>s+(x[j]||0),0)*10)/10)
 remaining=dailyEnergy().goal-sums[0]
 app.innerHTML=`<div class="top line"><h1>Moje <span>odżywianie</span></h1><div class="row actions"><button onclick="calculator()">Oblicz cel</button><button class=on onclick="scanBox(true)">${icon('scan-line')} Skanuj kod</button></div></div>
 <div class="dash"><section class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
-${burnPanel()}<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();db.flexKcal=false;db.goal=+this.goal.value;snapshotEnergy();save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section><section class="box history" id=historyBox>${historyChart()}</section></div>
+${burnPanel()}<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();resetSmart();db.flexKcal=false;db.goal=+this.goal.value;snapshotEnergy();save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section><section class="box history" id=historyBox>${historyChart()}</section></div>
 <div class="split diary"><div class="box journal"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>${log.map((x,i)=>`<div class="line entry"><div>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div><button onclick="log.splice(${i},1);save();render()">Usuń</button></div>`).join('')||'<div class=emptyLog>'+icon('utensils')+'<h3>Brak wpisów na dziś</h3><p>Wybierz produkt z bazy lub dodaj własny posiłek.</p><button onclick="scanBox(true)">Skanuj kod</button></div>'}</div>
 <div class=box><h3>Baza produktów</h3><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
 <form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><select class=wide id=prod aria-label="Produkt" required onchange="measure()"></select>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
@@ -862,6 +866,7 @@ function dailySummary(date,d){
  return text||'<h3>Dzień regeneracji</h3><p>Nie masz dziś zaplanowanych ćwiczeń. Możesz odpocząć lub wybrać się na spacer.</p>'
 }
 function checkDay(){
+ if(newerTab)return
  if(db.setupPending||document.hidden)return
  const date=today()
  if(modal.open){
@@ -997,7 +1002,7 @@ function configure(){
  const {age,sex,cm,kg,act,target}=p
  db.person={age,sex,cm,kg,act,target};db.weights[today()]=+kg
  }
- if(p.method==="manual")db.flexKcal=false;db.goal=goal();snapshotEnergy()
+ if(p.method!=="keep")resetSmart();if(p.method==="manual")db.flexKcal=false;db.goal=goal();snapshotEnergy()
  db.avoid=p.avoid.split(',').map(x=>x.trim()).filter(Boolean)
  db.veggie=veggie=p.diet==='1'
  if(fresh)localStorage.formaCheckDate=today()
@@ -1031,11 +1036,12 @@ function dailyEnergy(date=today()){
  const estimate=energyEstimate({...p,kg,act:0}),base=estimate.maintenance
  const active=db.watchDays?.[date]?.active||0
  const watch=active?round(estimate.base+active):0
- const goal=round(Math.max(base+extra,watch)*[1,.9,1.07][p.target])
+ const goal=round(Math.max(base+extra,watch)*[1,.9,1.07][p.target])+(db.smartOffset||0)
  if(goal<1400||(+p.target===1&&kg/(p.cm/100)**2<18.5))return {goal:db.goal,extra}
  return {goal,base,extra,watch}
 }
 function toggleBurn(on){
+ if(on!==!!db.flexKcal)resetSmart()
  db.flexKcal=on;snapshotEnergy()
  save();render()
 }
@@ -1043,11 +1049,11 @@ function burnPanel(){
  const {base,extra,goal,watch}=dailyEnergy()
  return `<section class="box burnBox"><div class="line actions"><h3>Energia z treningów</h3><button class=on onclick="burnEditor()">+ Aktywność</button></div>
  <div class=burnNumbers><div><small>Treningi dzisiaj</small><b>${extra} kcal</b></div><div><small>Cel żywieniowy</small><b>${goal} kcal</b></div></div>
- ${base?`<small>${watch>base+extra?'Spoczynek + aktywność ze Zdrowia · '+watch:'Baza '+base+' + treningi '+extra} kcal · ${['utrzymanie','redukcja −10%','masa +7%'][db.person.target]}</small>`:'<small>Stały cel. Treningi nie zwiększają limitu.</small>'}
- <div class="row actions"><button onclick="burnSettings()">${base?'Cel dynamiczny':'Ustaw cel dynamiczny'}</button><button onclick="watchBox()">Zegarki${pendingWatch.length?" · "+pendingWatch.length:""}</button></div>${watchSummary()}</section>`
+ ${base?`<small>${watch>base+extra?'Spoczynek + aktywność ze Zdrowia · '+watch:'Baza '+base+' + treningi '+extra} kcal · ${['utrzymanie','redukcja −10%','masa +7%'][db.person.target]}${db.smartOffset?' · korekta '+db.smartOffset+' kcal':''}</small>`:'<small>Stały cel. Treningi nie zwiększają limitu.</small>'}
+ <div class="row actions"><button onclick="burnSettings()">${base?'Cel dynamiczny':'Ustaw cel dynamiczny'}</button><button onclick="watchBox()">Zegarki${pendingWatch.length?" · "+pendingWatch.length:""}</button>${db.shortcutId?`<button onclick="location.href='shortcuts://run-shortcut?name=FORMA'">Uruchom skrót</button><button onclick="pasteShortcut()">Wklej pomiary</button>`:''}</div>${watchSummary()}${smartCard()}</section>`
 }
 function burnSettings(){
- popup('Cel kalorii',`<p>Stały cel może już obejmować treningi. W trybie dynamicznym zastępujemy wybrany poziom aktywności bazą siedzącą (spoczynek × 1,2). Dodajemy aktywne kcal z zapisanych treningów i stosujemy wybrany cel żywieniowy.</p><p>Bez danych z zegarka jest to szacunek dla pracy siedzącej. Jeśli Zdrowie Apple podaje aktywne kcal dnia, porównujemy spoczynek plus te kcal z bazą siedzącą plus treningi. Wybieramy wyższą wartość i korygujemy ją o cel tylko raz.</p>
+ popup('Cel kalorii',`${smartCard()}<p>Stały cel może już obejmować treningi. W trybie dynamicznym zastępujemy wybrany poziom aktywności bazą siedzącą (spoczynek × 1,2). Dodajemy aktywne kcal z zapisanych treningów i stosujemy wybrany cel żywieniowy.</p><p>Bez danych z zegarka jest to szacunek dla pracy siedzącej. Jeśli Zdrowie Apple podaje aktywne kcal dnia, porównujemy spoczynek plus te kcal z bazą siedzącą plus treningi. Wybieramy wyższą wartość i korygujemy ją o cel tylko raz.</p>
  ${db.person?`<p>Waga do obliczeń · ${weightAt(today())} kg. Jeśli wynik spadnie poniżej 1400 kcal lub przy redukcji BMI spadnie poniżej 18,5, pozostanie stały cel.</p><button class=on onclick="modal.close();toggleBurn(true)">Włącz cel dynamiczny</button>`:'<button class=on onclick="calculator()">Najpierw oblicz cel z profilu</button>'}
  <button onclick="modal.close();toggleBurn(false)">Stały · ${db.goal} kcal</button>`)
 }
@@ -1134,7 +1140,7 @@ function watchSummary(){
  const data=db.watchDays?.[today()]
  if(!data)return ''
  const tiles=[['steps','Kroki',''],['km','Marsz i bieg',' km'],['active','Aktywne',' kcal'],['sleep','Sen od 18:00',' min'],['pulse','Ostatni puls',' bpm'],['rest','Spoczynkowe',' bpm'],['kg','Waga',' kg']]
- return `<div class=watchGrid>${tiles.filter(([k])=>Number.isFinite(data[k])).map(([k,label,unit])=>`<div><small>${label}</small><b>${k==='sleep'?Math.floor(data[k]/60)+' h '+data[k]%60+' min':data[k].toLocaleString('pl-PL')+unit}</b></div>`).join('')}</div><small>Zdrowie Apple · ${new Date(data.time).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</small>`
+ return `<div class=watchGrid>${tiles.filter(([k])=>Number.isFinite(data[k])).map(([k,label,unit])=>`<div><small>${label}</small><b>${k==='sleep'?Math.floor(data[k]/60)+' h '+data[k]%60+' min':data[k].toLocaleString('pl-PL')+unit}</b></div>`).join('')}</div><small>${data.shortcut?'Skróty Apple':'Zdrowie Apple'} · ${new Date(data.time).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</small>`
 }
 function receiveHealth(rows,day,failed){
  syncRunning=false
@@ -1182,7 +1188,7 @@ function receiveHealth(rows,day,failed){
 }
 function recalcBurn(date){
  const saved=db.burnBase?.[date]
- if(saved)db.dailyGoals[date]=round(Math.max(saved.base+burnSum(burns(date)),saved.watch||0)*[1,.9,1.07][saved.target])
+ if(saved)db.dailyGoals[date]=round(Math.max(saved.base+burnSum(burns(date)),saved.watch||0)*[1,.9,1.07][saved.target])+(saved.offset||0)
 }
 function watchBox(){
  const native=watchBridge()
@@ -1194,7 +1200,7 @@ function watchBox(){
  ${watchSummary()}
  <p>Dane zostają na urządzeniu. W Zdrowiu wybierasz uprawnienia. Treningi bez aktywnych kcal lub z nakładającym się czasem wymagają sprawdzenia.</p>
  <div id=watchQueue></div>`:`<p>W przeglądarce wybierz plik z aplikacji zegarka, np. Garmin, Polar, Suunto lub COROS. FORMA rozpozna producenta, jeśli plik zawiera tę informację.</p>
- <small>Automatyczny odczyt ze Zdrowia Apple wymaga natywnej wersji iOS. Safari i skrót na ekranie początkowym nie mają tego dostępu.</small>`}
+ <small>Na iPhonie możesz otwierać FORMĘ Skrótem, który odczyta dzisiejsze pomiary ze Zdrowia Apple.</small><p><button class=on onclick="shortcutSetup()">Skróty Apple · konfiguracja</button></p>`}
  <h3>Import treningu</h3><p>Wyeksportuj trening jako FIT lub TCX. Sprawdź, czy kalorie są całkowite, czy aktywne. Plik jest przetwarzany lokalnie.</p>
  <label class=burnFile>Wybierz plik FIT lub TCX<input type=file accept=".fit,.tcx,application/xml,text/xml,application/octet-stream" id=tcxFile></label>
  <div id=importResult aria-live=polite></div>
@@ -1248,10 +1254,224 @@ function snapshotEnergy(){
  const {goal,base,watch}=dailyEnergy()
  db.dailyGoals[today()]=goal
  db.burnBase??={}
- if(base)db.burnBase[today()]={base,watch,target:db.person.target}
+ if(base)db.burnBase[today()]={base,watch,target:db.person.target,offset:db.smartOffset||0}
  else delete db.burnBase[today()]
 }
+// The shortcut sends a snapshot of today's totals, never incremental calories.
+const shortcutFields={
+ active:['Energia aktywna','kcal','suma',0,20000],
+ steps:['Kroki','kroki','suma',0,200000],
+ km:['Dystans marszu i biegu','km','suma',0,500],
+ kg:['Masa ciała','kg','ostatni pomiar z dziś',35,300],
+ pulse:['Tętno','uderzenia/min','ostatni pomiar z dziś',20,250],
+ rest:['Tętno spoczynkowe','uderzenia/min','ostatni pomiar z dziś',20,250],
+ sleep:['Sen','min','łączny czas snu w minutach',0,1440]
+}
+function shortcutTemplate(){
+ const chosen=[...document.querySelectorAll('#shortcutOptions input:checked')].map(x=>x.value)
+ const root=document.getElementById('shortcutMode').value==='safari'?new URL('./',location.href).href:''
+ const template=root+'#forma1='+db.shortcutId+'&date=DATA'+chosen.map(k=>'&'+k+'='+k.toUpperCase()).join('')
+ const out=document.getElementById('shortcutLink')
+ out.value=template
+ document.getElementById('shortcutActions').innerHTML=chosen.map(k=>{
+ const [label,unit,method]=shortcutFields[k]
+ return `<li><b>${label} · ${unit}</b><br>Dodaj „Znajdź próbki zdrowotne” dla typu ${label.toLowerCase()}. Ustaw datę rozpoczęcia na dzisiaj. ${method==='suma'?'Wybierz jedno źródło, np. Garmin Connect, aby nie dublować odczytów telefonu. Pobierz wartości wszystkich próbek i użyj „Oblicz statystyki” → Suma.':'Sortuj od najnowszej próbki, ogranicz do jednej i pobierz jej wartość.'} Użyj jednostki ${unit}. Zapisz liczbę jako zmienną <b>${k.toUpperCase()}</b>.</li>`
+ }).join('')
+ document.getElementById('shortcutEnd').textContent=root?'Dodaj „Otwórz adresy URL” z tekstem z poprzedniego kroku. Ustaw Safari jako domyślną przeglądarkę.':'Dodaj „Kopiuj do schowka” (tylko lokalnie), a po otwarciu FORMY wybierz „Wklej pomiary”.'
+}
+function shortcutSetup(){
+ const standalone=navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches
+ popup('Skrót na iPhone’a',`<div class=shortcutHelp><p>Ikona Skrótu „FORMA” może odczytać dzisiejsze pomiary ze Zdrowia i otworzyć dziennik w Safari. Zwykłe otwarcie strony nie pobiera danych.</p>
+ <div class=energyGuide>Skonfiguruj Skrót w tej samej przeglądarce i profilu, w których zapisujesz treningi. Aplikacja dodana do ekranu początkowego może mieć osobną historię. Wtedy wybierz schowek.</div>
+ <p>Wartości w linku po znaku # nie są wysyłane do serwera FORMY. Usuwamy je z paska adresu po odczycie, ale mogą pozostać w historii przeglądarki lub Skrótów. Nie udostępniaj własnego linku.</p>
+ ${!db.shortcutId?'<button class=on onclick="enableShortcut()">Włącz i przygotuj szablon</button>':`
+ <label>Sposób uruchamiania<select id=shortcutMode onchange="shortcutTemplate()"><option value=safari>Safari · automatyczny import</option><option value=paste ${standalone?'selected':''}>Schowek · wklej w aplikacji</option></select></label>
+ <div id=shortcutOptions>${Object.entries(shortcutFields).filter(([k])=>k!=='sleep').map(([k,[label]])=>`<label><input type=checkbox value="${k}" ${k==='active'?'checked disabled':''} onchange="shortcutTemplate()"> ${label}</label>`).join('')}</div>
+ <h3>Jednorazowa konfiguracja</h3>
+ <ol><li>W aplikacji zegarka włącz zapis do Zdrowia Apple. Zsynchronizuj zegarek. Sprawdź, czy w Zdrowiu widać energię aktywną w kcal.</li>
+ <li>W aplikacji Skróty stuknij + i nazwij skrót FORMA. Dodaj „Bieżąca data” → „Formatuj datę”, format własny <b>yyyy-MM-dd</b>. Ustaw zmienną <b>DATA</b>.</li></ol>
+ <ol start=3 id=shortcutActions></ol>
+ <textarea readonly id=shortcutLink aria-label="Szablon skrótu" rows=4 onclick="this.select()"></textarea>
+ <button class=on onclick="copyShortcut(this)">Kopiuj szablon</button>
+ <p>Dodaj akcję „Tekst” i wklej szablon. Zastąp każde słowo zapisane wielkimi literami odpowiednią zmienną Skrótów. Użyj samych liczb, bez jednostek i separatorów tysięcy. Pomijaj brakujące pomiary, zamiast wpisywać zero.</p>
+ <p id=shortcutEnd></p><p>Uruchom skrót, zezwól na odczyt wybranych danych i sprawdź godzinę importu w „Dzisiaj”. W menu skrótu wybierz „Dodaj do ekranu początkowego”. Otwieraj FORMĘ tą ikoną.</p>
+ <button onclick="pasteShortcut()">Wklej pomiary</button> <button onclick="disableShortcut()">Odłącz skrót</button>`}
+ </div>`)
+ if(db.shortcutId)shortcutTemplate()
+ modal.scrollTop=0
+}
+function enableShortcut(){
+ db.shortcutId=crypto.randomUUID()
+ save();shortcutSetup()
+}
+function disableShortcut(){
+ if(!confirm('Odłączyć ten skrót? Dotychczasowe pomiary pozostaną w historii.'))return
+ delete db.shortcutId;save();render();shortcutSetup()
+}
+async function copyShortcut(button){
+ const out=document.getElementById('shortcutLink')
+ try{await navigator.clipboard.writeText(out.value);button.textContent='Skopiowano'}
+ catch{out.select();button.textContent='Skopiuj zaznaczony tekst'}
+}
+function pasteShortcut(){
+ popup('Wklej pomiary','<form id=pasteWatch><textarea aria-label="Dane ze skrótu" placeholder="Wklej tekst ze Skrótu FORMA" required rows=5></textarea><button class=on>Importuj</button><p role=alert></p></form>')
+ const form=document.getElementById('pasteWatch')
+ form.onsubmit=e=>{
+ e.preventDefault()
+ try{importShortcut(form.querySelector('textarea').value.trim().split('#').pop());modal.close();render();msg('Pomiary zaktualizowane')}
+ catch(err){form.querySelector('p').textContent=err.message}
+ }
+}
+function importShortcut(raw){
+ if(raw.length>1024)throw Error('Sprawdź szablon skrótu.')
+ const params=new URLSearchParams(raw)
+ if(!db.shortcutId||params.get('forma1')!==db.shortcutId)throw Error('Nie rozpoznano skrótu. Przygotuj szablon w tej samej przeglądarce w sekcji Zegarki.')
+ const date=today()
+ if(params.get('date')!==date)throw Error('Brak dzisiejszej daty. Ustaw format yyyy-MM-dd i uruchom skrót ponownie.')
+ const values={}
+ for(const [key,value] of params){
+ if(params.getAll(key).length!==1)throw Error('Powtórzone pole w szablonie.')
+ if(['forma1','date'].includes(key))continue
+ if(!Object.hasOwn(shortcutFields,key))throw Error('Nieznane pole w szablonie.')
+ const clean=value.replace(/[\s\u00a0\u202f]/g,'').replace(',','.')
+ if(!clean)continue
+ const n=Number(clean),[label,,,min,max]=shortcutFields[key]
+ if(!/^\d+(\.\d+)?$/.test(clean)||n<min||n>max)throw Error(label+' · sprawdź liczbę i jednostkę w Skrótach.')
+ values[key]=['kg','km'].includes(key)?round(n*100)/100:round(n)
+ }
+ if(!Object.keys(values).length)throw Error('Brak pomiarów. Sprawdź dostęp Skrótów do Zdrowia.')
+ db.watchDays??={}
+ for(const d of Object.keys(db.watchDays))if(d<shiftDate(date,-29))delete db.watchDays[d]
+ const prev=db.watchDays[date]||{}
+ db.watchDays[date]={...prev,...values,time:Date.now(),shortcut:true}
+ if(values.kg&&(!db.weights[date]||db.weights[date]===db.shortcutWeight?.[date])){
+ db.weights[date]=values.kg
+ ;(db.shortcutWeight??={})[date]=values.kg
+ }
+ snapshotEnergy();save()
+}
+function readShortcut(){
+ if(!location.hash.startsWith('#forma1='))return
+ const raw=location.hash.slice(1)
+ history.replaceState(null,'',location.pathname+location.search)
+ try{importShortcut(raw);return 'Zaktualizowano dane ze Skrótu'}
+ catch(err){return err.message}
+}
+function foodKcal(date){return round(totals(db.food[dayKey(date)]||[])[0])}
+function smartReport(){
+ const end=shiftDate(today(),-1)
+ const days=Array.from({length:28},(_,i)=>shiftDate(end,i-27))
+ const mean=a=>a.reduce((s,n)=>s+n,0)/a.length
+ const logged=days.filter(d=>foodKcal(d)>0)
+ const complete=days.filter(d=>db.completeMeals?.[d]===foodKcal(d)&&foodKcal(d)>0)
+ const weigh=ds=>ds.filter(d=>db.weights[d]>=35&&db.weights[d]<=300)
+ const info={logged,complete,weightDays:weigh(days).length}
+ const p=db.person
+ if(!p||p.age<18||!p.cm)return {...info,reason:'Oblicz cel z profilu, aby określić utrzymanie, redukcję lub masę.'}
+ const kg=weightAt(today())
+ if(!kg||kg/(p.cm/100)**2<18.5)return {...info,reason:'Przed zmianą kalorii skonsultuj cel z dietetykiem.'}
+ for(const length of [28,21,14]){
+ const span=days.slice(-length),used=span.filter(d=>complete.includes(d))
+ const first=weigh(span.slice(0,7)),last=weigh(span.slice(-7))
+ if(used.length<Math.ceil(length*.8)||first.length<3||last.length<3)continue
+ const avg=mean(used.map(foodKcal))
+ const diff=mean(last.map(d=>+db.weights[d]))-mean(first.map(d=>+db.weights[d]))
+ const gap=mean(last.map(d=>span.indexOf(d)))-mean(first.map(d=>span.indexOf(d)))
+ const weekly=diff*7/gap
+ const maintenance=round(avg-7700*diff/gap)
+ const reference=energyEstimate({...p,kg})
+ const target=round(maintenance*[1,.9,1.07][p.target])
+ const stats={...info,length,count:used.length,avg:round(avg),weekly,maintenance,target}
+ if(avg<1400||target<1400||Math.abs(weekly)>kg*.01||maintenance<reference.base||maintenance>reference.base*2.5)
+ return {...stats,reason:'Wyniki są nietypowe. Sprawdź kompletność posiłków i pomiary. Przed zmianą celu porozmawiaj z dietetykiem.'}
+ const lastChange=db.smart?.date
+ if(lastChange&&shiftDate(lastChange,14)>today())return {...stats,reason:'Kolejna ocena od '+dayKey(shiftDate(lastChange,14))+'. Daj sobie czas na obserwację efektów.'}
+ const current=db.flexKcal?round(mean(used.map(d=>db.dailyGoals[d]||db.goal))):db.goal
+ const change=Math.abs(target-current)<75?0:Math.sign(target-current)*100
+ if(current+change<1400||dailyEnergy().goal+change<1400)return {...stats,reason:'Sprawdź swój cel z dietetykiem.'}
+ return {...stats,current,change}
+ }
+ return {...info,reason:'Potrzeba co najmniej 12 pełnych dni z ostatnich 14 oraz po 3 pomiary wagi w pierwszym i ostatnim tygodniu. Dzisiaj jeszcze się nie liczy.'}
+}
+function smartLabel(r){
+ if(r.reason)return 'Zobacz analizę'
+ return r.change?(r.change>0?'+':'')+r.change+' kcal dziennie':'Bez zmian'
+}
+function smartCard(){
+ const r=smartReport()
+ return `<div class=smartCard><div><b>Inteligentny cel</b><small>${r.length?r.count+' pełnych dni z '+r.length:r.complete.length+' pełnych dni w ostatnich 28 dniach'}</small></div><button onclick="smartBox()">${smartLabel(r)}</button></div>`
+}
+function smartBox(){
+ const r=smartReport()
+ popup('Inteligentny cel',`<div class=shortcutHelp>
+ <div class=energyGuide><strong>${r.reason?'Analiza dziennika':smartLabel(r)}</strong>
+ ${r.reason?`<p>${r.reason}</p>`:`<p>${db.flexKcal?'Średni cel dynamiczny':'Obecny cel'} · ${r.current} kcal. Proponowany cel · ${r.current+r.change} kcal.</p>`}
+ ${r.length?`<p>Ostatnie ${r.length} dni · ${r.count} pełnych dni · średnio ${r.avg} kcal. Trend wagi · ${r.weekly.toFixed(2).replace('.',',')} kg/tydz.</p>`:''}
+ ${!r.reason?`<p>Szacowane utrzymanie · ${r.maintenance} kcal. Cel · ${['utrzymanie','redukcja −10%','masa +7%'][db.person.target]}.</p>`:''}</div>
+ ${r.change?`<p>Zmiana o ${r.change} kcal obejmie dzisiejszy i kolejne dni. ${db.flexKcal?'Cel nadal będzie uwzględniał aktywność.':''}</p><button class=on onclick="acceptSmart()">Zastosuj korektę</button> <button onclick="modal.close()">Zostaw obecny cel</button>`:''}
+ ${!db.person?'<button class=on onclick="calculator()">Oblicz cel z profilu</button>':''}
+ ${db.smart?`<p>Ostatnia korekta · ${dayKey(db.smart.date)} · ${db.smart.change} kcal</p><button onclick="undoSmart()">Cofnij ostatnią korektę</button>`:''}
+ ${db.person&&!db.flexKcal?'<p>Masz stały cel. Aby uwzględniać też dzisiejszą energię ze Zdrowia, włącz cel dynamiczny. Zmiana trybu resetuje korektę.</p><button onclick="burnSettings()">Ustawienia celu</button>':''}
+ <h3>Kompletne dni</h3><small>Zaznacz tylko dni, w których zapisano wszystko, łącznie z przekąskami i napojami. Pomiary wagi dodasz w Postępach.</small>
+ <form id=completeDays><div class=smartDays>${r.logged.slice().reverse().map(d=>`<label><input type=checkbox value="${d}" ${r.complete.includes(d)?'checked':''}>${dayKey(d)} · ${foodKcal(d)} kcal</label>`).join('')||'<p>Brak wcześniejszych wpisów z posiłkami.</p>'}</div>
+ ${r.logged.length?'<button class=on>Zapisz dni i przelicz</button>':''}</form>
+ <details><summary>Jak powstaje propozycja?</summary><p>Wybieramy najdłuższe dostępne okno 28, 21 lub 14 dni z co najmniej 80% pełnych dni. Porównujemy średnie wagi z pierwszych i ostatnich 7 dni, uwzględniając daty pomiarów. Od średniej spożytych kcal odejmujemy szacunkową zmianę zapasów energii (7700 kcal na kg zmiany wagi podzielone przez odstęp w dniach).</p>
+ <p>To przybliżenie dla zdrowych dorosłych. Woda i budowanie mięśni mogą zniekształcić wynik. Przy różnicy poniżej 75 kcal pozostawiamy obecny cel. Inaczej proponujemy jeden krok o 100 kcal na 14 dni. Kalorii z zegarka nie dodajemy do trendu po raz drugi. Nie stosuj w ciąży ani podczas karmienia.</p></details></div>`)
+ modal.scrollTop=0
+ document.getElementById('completeDays').onsubmit=e=>{
+ e.preventDefault();db.completeMeals??={}
+ for(const input of e.target.querySelectorAll('input')){
+ if(input.checked)db.completeMeals[input.value]=foodKcal(input.value)
+ else delete db.completeMeals[input.value]
+ }
+ save();render();smartBox()
+ }
+}
+function acceptSmart(){
+ const {change}=smartReport()
+ if(!change)return smartBox()
+ db.smart={date:today(),change}
+ if(db.flexKcal)db.smartOffset=(db.smartOffset||0)+change
+ else db.goal+=change
+ snapshotEnergy();save();modal.close();render();msg('Zaktualizowano cel')
+}
+function undoSmart(){
+ if(!db.smart)return
+ if(db.flexKcal)db.smartOffset-=db.smart.change
+ else db.goal-=db.smart.change
+ delete db.smart;snapshotEnergy();save();modal.close();render()
+}
+function resetSmart(){delete db.smart;delete db.smartOffset}
+
+function announceShortcut(text){
+ if(!text)return
+ if(modal.open){
+ const info=document.createElement('p')
+ info.className='energyGuide'
+ info.textContent=text
+ modal.prepend(info)
+ }else msg(text)
+}
+window.addEventListener('hashchange',()=>{
+ const result=readShortcut()
+ if(result){
+ if(document.getElementById('shortcutOptions')||document.getElementById('dailyCheck')&&db.weights[today()])modal.close()
+ if(!db.setupPending)render()
+ announceShortcut(result)
+ }
+})
+// Opening the launcher can create a second Safari tab. Avoid overwriting a newer diary.
+
+window.addEventListener('storage',event=>{
+ if(event.key!=='forma'||!event.newValue||event.newValue===JSON.stringify(db))return
+ newerTab=true
+ if(!document.hidden&&!modal.open)location.reload()
+})
+window.addEventListener('pageshow',()=>{if(newerTab)location.reload()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&newerTab)location.reload()},true)
+const launchResult=readShortcut()
 if(db.setupPending)configure();else enterApp()
+announceShortcut(launchResult)
 refreshWatch()
 
 

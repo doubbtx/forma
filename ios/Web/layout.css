@@ -449,3 +449,17 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
 .watchGrid b{color:#c3fa58;font-size:17px}
 #watchQueue{max-height:260px;overflow:auto}
 #watchQueue button{width:100%;margin-bottom:6px;white-space:normal}
+.smartCard{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid #ffffff19;padding-top:14px}
+.smartCard small{display:block;margin-top:4px}
+.smartCard button{color:#c3fa58}
+.shortcutHelp{display:grid;gap:14px;min-width:0;line-height:1.55}
+.shortcutHelp>*{min-width:0;margin:0}
+.shortcutHelp ol{padding-left:22px}
+.shortcutHelp li+li{margin-top:12px}
+.shortcutHelp textarea,#pasteWatch textarea{box-sizing:border-box;width:100%;background:#151618;color:#fff;border:1px solid #444;border-radius:12px;padding:12px;font-size:16px;overflow-wrap:anywhere}
+.shortcutHelp form{display:block}
+.smartDays{max-height:225px;overflow:auto;margin-bottom:12px}
+#shortcutOptions,.smartDays{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:6px}
+#shortcutOptions label,.smartDays label{display:flex;gap:10px;align-items:center;background:#ffffff06;padding:10px;border-radius:10px;min-height:44px;font-size:14px}
+#shortcutOptions input,.smartDays input{width:20px;height:20px;min-height:0;accent-color:#c3fa58}
+.shortcutHelp summary{cursor:pointer;color:#c3fa58}

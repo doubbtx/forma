@@ -41,3 +41,9 @@ W sekcji **Dzisiaj → Zegarki** wybierz wyeksportowany plik treningowy FIT lub 
 Domyślny cel kalorii jest stały. Opcjonalny cel dynamiczny porównuje bazę siedzącą plus treningi ze spoczynkiem plus aktywne kcal dnia ze Zdrowia. Wybiera większy szacunek i stosuje korektę celu raz. Dane z urządzeń oraz wyliczenia na podstawie MET są przybliżone.
 
 Plik web/fit.js jest dołączony. Aby odtworzyć go po zmianie scripts/fit.mjs, uruchom npm ci, npm run build:fit oraz npm run sync:ios. [Licencje czytnika FIT](web/fit-LICENSE.txt).
+
+## Skróty Apple i inteligentny cel
+
+W Safari wybierz **Dzisiaj → Zegarki → Skróty Apple · konfiguracja**. Utwórz skrót FORMA na iPhonie według instrukcji z generatora. Zacznij od energii aktywnej z jednego źródła. Skrót sumuje odczyty z dziś i otwiera aplikację, przekazując wartości w części adresu po znaku #. Nie udostępniaj szablonu ani linku z pomiarami. Adres może być widoczny w historii przeglądarki. Dane są przypisane do lokalnego dziennika. Jeżeli korzystasz z osobnej aplikacji na ekranie początkowym, możesz wybrać lokalny schowek i wkleić pomiary w niej. Otwieranie samej strony nie uruchamia Skrótów. Import sum dnia nie tworzy osobnych treningów.
+
+W sekcji **Inteligentny cel** potwierdzaj ukończone dni jedzenia. Do pierwszej analizy potrzeba 12 kompletnych dni z 14 i trzech ważeń w każdym tygodniu. Propozycja uwzględnia trend wagi i wymaga akceptacji. W trybie dynamicznym jest korektą dziennego wyliczenia. Zmiana trybu lub ponowne ustalenie celu resetuje korektę.
