@@ -29,7 +29,8 @@ function go(n){selectedPart='';page=n;q='';g=n===3?0:1;render();scrollTo(0,0)}
 function render(){
 tabs.innerHTML=[[5,'Dzisiaj','sun'],[0,'Atlas','dumbbell'],[1,'Mój plan','calendar-days'],[2,'Odżywianie','apple'],[4,'Postępy','chart-no-axes-combined']].map(([id,title,symbol])=>`<button class="${page===id?'active':''}" onclick="go(${id})">${icon(symbol)}${title}</button>`).join('')
 fav.innerHTML=icon('heart');fav.classList.toggle('liked',page===3)
-if(page===5){if(app.dataset)app.dataset.workDate=today();todayPage()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
+if(db.flexKcal&&db.dailyGoals[today()]!==dailyEnergy().goal){snapshotEnergy();save()}
+if(page===5){if(app.dataset)app.dataset.workDate=today();todayPage();app.insertAdjacentHTML("beforeend",burnPanel())}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
 app.innerHTML=`<div class="top line"><div><h1>${page?'Ulubione':'Atlas'} <span>ćwiczeń${page?'':' '}</span></h1><p>Wybierz partię mięśniową i dodaj ćwiczenia do swojego planu.</p></div><label>${icon('search')}<input type=search placeholder="Szukaj ćwiczenia..." oninput="q=this.value;selectedPart='';g=0;list()"></label></div><div class="row filters" id=filters></div><div id=results></div><footer>Zdjęcia ćwiczeń · <a href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a></footer>`.replace('Ulubione <span>ćwiczeń','Ulubione <span>ćwiczenia');list()}
 icons()}
 function muscleArt(j){
@@ -128,10 +129,10 @@ const sessionSum=xs=>xs.reduce((sum,x)=>sum+x.value,0)
 function progressData(){
  const end=today()
  let all=[...Object.entries(db.weights).map(([date,value])=>({date,value:+value,kind:'weight'})),...['sessions','runs'].flatMap(kind=>db[kind].map(([date,value],id)=>({date,value:+value,kind,id})))].filter(x=>x.date<=end).sort((a,b)=>a.date.localeCompare(b.date))
- const start=spanDays?shiftDate(end,1-spanDays):all[0]?.date||end
+ const start=spanDays?shiftDate(end,1-spanDays):[end,...db.burn.map(x=>x.date),all[0]?.date||end].sort()[0]
  const rows=all.filter(x=>x.date>=start)
  const weights=rows.filter(x=>x.kind==='weight'),gym=rows.filter(x=>x.kind==='sessions'),runs=rows.filter(x=>x.kind==='runs')
- return {start,end,rows,weights,gym,sessions:gym,runs,active:new Set([...gym,...runs].map(x=>x.date)).size}
+ return {start,end,rows,weights,gym,sessions:gym,runs,active:new Set([...gym,...runs,...db.burn.filter(x=>x.date>=start&&x.date<=end)].map(x=>x.date)).size}
 }
 function selectSpan(n){spanDays=n;selectedWeight='';historyLimit=10;render()}
 function weightPlot({weights,start,end}){
@@ -215,6 +216,7 @@ function removeProgress(i){
  const item=progressRows[i]
  if(!item||!confirm('Usunąć wpis z dnia '+dayKey(item.date)+'?'))return
  if(item.kind==='weight')delete db.weights[item.date]
+ else if(item.kind==='runs'&&db.runs[item.id][2]&&db.burn.some(x=>x.id===db.runs[item.id][2]))dropBurn(db.burn.findIndex(x=>x.id===db.runs[item.id][2]))
  else db[item.kind].splice(item.id,1)
  save();render()
 }
@@ -239,7 +241,7 @@ function stats(){
  <div class=weightLayout><div>${weightPlot(report)}</div>
  <div class=weightFacts>${[['Ostatni pomiar',w.length?kgText(w.at(-1).value):'—'],['Zmiana od pierwszego',deltaText],['Średnia waga',avg],['Liczba pomiarów',w.length]].map(([t,v])=>`<div><small>${t}</small><b>${v}</b></div>`).join('')}</div></div></section>
  <div class=sportGrid>${sportChart(report,'sessions')}${sportChart(report,'runs')}</div>
- <section class=box id=statLog>${progressHistory()}</section></div>`
+ ${burnHistory(report.start,report.end)}<section class=box id=statLog>${progressHistory()}</section></div>`
  linkWeightChart(report)
 }
 const products=[
@@ -255,7 +257,7 @@ const recipes=[
 let log,remaining,offset=0,veggie=!!db.veggie,choices=[]
 const macros=x=>`B ${x[2]??'–'} g · T ${x[3]??'–'} g · W ${x[4]??'–'} g`,
 nutrients=items=>[1,2,3,4].map(j=>items.reduce((s,[i,g])=>s+products[i][j]*g/100,0)).map((v,i)=>i?round(v*10)/10:round(v))
-function add(row){db.dailyGoals[today()]=db.goal;(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano do dziennika')}
+function add(row){snapshotEnergy();(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano do dziennika')}
 const activityLevels=[
  ['Siedząca',1.2,'Większość dnia siedzisz, mało chodzisz i rzadko ćwiczysz.'],
  ['Lekka',1.375,'Pracujesz głównie na siedząco i regularnie spacerujesz lub robisz 1–3 lekkie treningi w tygodniu.'],
@@ -305,14 +307,14 @@ calc.oninput=()=>estimate.innerHTML=''
 calc.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(e.target)),{goal}=energyEstimate(p)
 if(goal<1400||(+p.target===1&&p.kg/(p.cm/100)**2<18.5)){estimate.innerText='Dla tych danych skonsultuj cel z dietetykiem.';return}
 estimate.innerHTML=`${energySteps(p)}<h3>Twój cel · ${goal} kcal</h3><p>To punkt wyjścia. Obserwuj samopoczucie i trend wagi.</p><button id=applyGoal class=on>Zastosuj cel</button>`
-applyGoal.onclick=()=>{db.goal=goal;db.dailyGoals[today()]=db.goal;db.person=p;save();modal.close();render()}}}
+applyGoal.onclick=()=>{db.goal=goal;db.person=p;snapshotEnergy();save();modal.close();render()}}}
 function food(){
 let date=new Date().toLocaleDateString('pl-PL');log=db.food[date]??=[]
 let sums=[1,2,3,4].map(j=>round(log.reduce((s,x)=>s+(x[j]||0),0)*10)/10)
-remaining=db.goal-sums[0]
+remaining=dailyEnergy().goal-sums[0]
 app.innerHTML=`<div class="top line"><h1>Moje <span>odżywianie</span></h1><div class="row actions"><button onclick="calculator()">Oblicz cel</button><button class=on onclick="scanBox(true)">${icon('scan-line')} Skanuj kod</button></div></div>
-<div class="dash"><section class="box summaryBox">${rings(sums,db.goal,log,date)}
-<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();db.goal=+this.goal.value;db.dailyGoals[today()]=db.goal;save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section><section class="box history" id=historyBox>${historyChart()}</section></div>
+<div class="dash"><section class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
+${burnPanel()}<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();db.flexKcal=false;db.goal=+this.goal.value;snapshotEnergy();save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section><section class="box history" id=historyBox>${historyChart()}</section></div>
 <div class="split diary"><div class="box journal"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>${log.map((x,i)=>`<div class="line entry"><div>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div><button onclick="log.splice(${i},1);save();render()">Usuń</button></div>`).join('')||'<div class=emptyLog>'+icon('utensils')+'<h3>Brak wpisów na dziś</h3><p>Wybierz produkt z bazy lub dodaj własny posiłek.</p><button onclick="scanBox(true)">Skanuj kod</button></div>'}</div>
 <div class=box><h3>Baza produktów</h3><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
 <form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><select class=wide id=prod aria-label="Produkt" required onchange="measure()"></select>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
@@ -529,7 +531,7 @@ if(db.personal){
 app.querySelector('.filters').style.display='none'
 box+=`<div class=week>${days.map((x,j)=>`<button class="${day===j?'on ':''}${db.plan.some(t=>t.d===j)?'gym':''}" aria-label="${x} · ${db.plan.some(t=>t.d===j)?'Siłownia':j===6?'Odpoczynek':'Opcjonalny bieg'}" aria-pressed="${day===j}" onclick="day=${j};render()">${x.slice(0,3)}${icon(db.plan.some(t=>t.d===j)?'dumbbell':j===6?'moon':'footprints')}<small>${db.plan.some(t=>t.d===j)?(!db.fullBody&&j%2?pairs[(j-1)/2]:'Siłownia'):j===6?'Wolne':'Bieg • opcja'}</small></button>`).join('')}</div><h3>${days[day]} · ${run?'Lekki bieg lub odpoczynek':day===6?'Regeneracja':(db.fullBody?['Trening A','Trening B','Trening C']:pairs)[(day-1)/2]}</h3>`
 if(!db.fullBody&&day%2)box+='<p>'+cues[(day-1)/2]+'</p>'
-if(run)box+=`<p>${mins}–${mins+10} min w tempie pozwalającym rozmawiać. Przy zmęczeniu wybierz spacer lub odpuść. Nie nadrabiaj opuszczonych biegów. ${day===4?'Przed sobotnim treningiem nóg szczególnie warto odpuścić, jeśli czujesz zmęczenie.':''}</p><form onsubmit="event.preventDefault();db.runs.push([this.dt.value,+this.minutes.value]);save();go(4)"><input type=date name=dt max="${today()}" value="${today()}" required><input type=number min=1 max=1440 name=minutes placeholder="Minuty" required><button>Zapisz wykonany bieg</button></form>`
+if(run)box+=`<p>${mins}–${mins+10} min w tempie pozwalającym rozmawiać. Przy zmęczeniu wybierz spacer lub odpuść. Nie nadrabiaj opuszczonych biegów. ${day===4?'Przed sobotnim treningiem nóg szczególnie warto odpuścić, jeśli czujesz zmęczenie.':''}</p><form onsubmit="event.preventDefault();burnEditor({sport:1,date:this.dt.value,min:+this.minutes.value})"><input type=date name=dt max="${today()}" value="${today()}" required><input type=number min=1 max=1440 name=minutes placeholder="Minuty" required><button>Oblicz kcal i zapisz</button></form>`
 else box+=day===6?'<p>Odpocznij lub wybierz się na spokojny spacer.</p>':'<p>5–10 min rozgrzewki i lekkie serie wprowadzające. Na początek wystarczą 2 serie robocze. Zostaw 2 powtórzenia w zapasie. Odpoczywaj 2–3 min po ciężkich seriach, 60–90 s po pozostałych. W ćwiczeniach jednostronnych licz powtórzenia na stronę.</p><p>Gdy dwukrotnie wykonasz wszystkie serie z dobrą techniką i zapasem, zwiększ ciężar o najmniejszy dostępny krok.</p>'
 }
 app.querySelector('.top').insertAdjacentHTML('afterend',box+'</section>')}
@@ -751,8 +753,8 @@ return `<div class=line><h3>Historia</h3><div class=row>${[7,30].map(n=>`<button
 <div class="line pager"><button aria-label="Wcześniej" onclick="endDate=shiftDate(endDate,-period);refreshHistory()">‹</button><small>${dayKey(entries[0].iso)} – ${dayKey(endDate)}</small><button aria-label="Później" ${endDate>=today()?'disabled':''} onclick="endDate=[today(),shiftDate(endDate,period)].sort()[0];refreshHistory()">›</button></div>
 <div class="line actions"><small>Wybierz dzień, aby zobaczyć posiłki.</small><input type=date aria-label="Dzień w historii" max="${today()}" value="${endDate}" onchange="if(this.value&&this.validity.valid){endDate=this.value;refreshHistory();dayReport(endDate)}"></div>`}
 function dayReport(iso){
-let date=dayKey(iso),rows=db.food[date]||[],goal=db.dailyGoals[iso]||db.goal
-popup('Dziennik · '+date,rows.length?rings(totals(rows),goal,rows,date)+(!db.dailyGoals[iso]?'<small>Porównanie z aktualnym celem.</small>':'')+rows.map(x=>`<div class=entry>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div>`).join(''):'<p>Brak zapisanych posiłków w tym dniu.</p>')}
+let date=dayKey(iso),rows=db.food[date]||[],goal=iso===today()?dailyEnergy().goal:db.dailyGoals[iso]||db.goal
+popup('Dziennik · '+date,burnHistory(iso,iso)+(rows.length?rings(totals(rows),goal,rows,date)+(!db.dailyGoals[iso]?'<small>Porównanie z aktualnym celem.</small>':'')+rows.map(x=>`<div class=entry>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div>`).join(''):'<p>Brak zapisanych posiłków w tym dniu.</p>'))}
 const weekday=()=> (new Date().getDay()+6)%7
 const guidedRow=date=>db.sessions.findIndex(x=>x[0]===date&&x[2]?.guided)
 function workoutFor(date=today()){
@@ -825,7 +827,7 @@ function todayPage(){
  let run=''
  if(db.personal?[0,2,4].includes(d):db.runDays?.includes(d)){
    const mins=db.runs.filter(([dt])=>dt===date).reduce((a,x)=>a+x[1],0)
-   run=`<section class="box todayRun"><h2>${mins?'Bieg zapisany · '+mins+' min':'Opcjonalny bieg'}</h2>${mins?'<button onclick="go(4)">Zobacz postępy</button>':`<p>${d===0?'20–30':'15–25'} minut w tempie pozwalającym rozmawiać. Jeśli czujesz zmęczenie, odpocznij.</p><form onsubmit="event.preventDefault();if(today()!=='${date}'){render();return}db.runs.push([today(),+this.minutes.value]);save();render()"><input required type=number min=1 max=1440 name=minutes inputmode=numeric placeholder="Czas w minutach" aria-label="Czas w minutach"><button class=on>Zapisz bieg</button></form>`}</section>`
+   run=`<section class="box todayRun"><h2>${mins?'Bieg zapisany · '+mins+' min':'Opcjonalny bieg'}</h2>${mins?'<button onclick="go(4)">Zobacz postępy</button>':`<p>${d===0?'20–30':'15–25'} minut w tempie pozwalającym rozmawiać. Jeśli czujesz zmęczenie, odpocznij.</p><form onsubmit="event.preventDefault();if(today()!=='${date}'){render();return}burnEditor({sport:1,min:+this.minutes.value})"><input required type=number min=1 max=1440 name=minutes inputmode=numeric placeholder="Czas w minutach" aria-label="Czas w minutach"><button class=on>Oblicz kcal i zapisz</button></form>`}</section>`
  }
  if(!steps.length){
    const next=Array.from({length:7},(_,i)=>(d+i+1)%7).find(j=>db.plan.some(t=>t.d===j))
@@ -842,7 +844,7 @@ function todayPage(){
    const {i,s,r}=w.items[current.j],next=steps[pos+1]
    card=`<small>ĆWICZENIE ${current.j+1} Z ${w.items.length} · ROZGRZEWKA ✓</small><h2>${data[i][0]}</h2><div class="steps"><img alt="Początek" src="${i}-0.jpg"><img alt="Ruch" src="${i}-1.jpg"></div><div class="line prescription"><h3>Seria ${current.k} z ${s}</h3><strong>${r} ${unit(i)}</strong></div>${button('done','Seria '+current.k+' zrobiona ✓','on primary')}<div class="line dailyActions">${button('undo',pos?'Cofnij krok':'Cofnij rozgrzewkę')}${button('skip','Pomiń serię')}</div><p>${next?'Dalej · '+(next.j===current.j?'seria '+next.k:data[w.items[next.j].i][0]):'Ostatnia seria treningu'}</p><details class=how><summary>Jak wykonać ćwiczenie?</summary><p>${data[i][3]}</p>${coach(i)}</details>`
  }else{
-   card=`<h2>${n===steps.length?'Trening ukończony!':'Koniec treningu'}</h2><p>Wykonane serie · ${n} z ${steps.length}. ${n?'Zapisano w postępach.':'Bez wykonanych serii nie dodano treningu do postępów.'}</p><button class="on primary" onclick="go(4)">Zobacz postępy</button>${button('undo','Cofnij ostatni krok')}`
+   card=`<h2>${n===steps.length?'Trening ukończony!':'Koniec treningu'}</h2><p>Wykonane serie · ${n} z ${steps.length}. ${n?'Zapisano w postępach.':'Bez wykonanych serii nie dodano treningu do postępów.'}</p><button class="on primary" onclick="go(4)">Zobacz postępy</button><button onclick="burnEditor()">Dodaj czas i kcal</button>${button('undo','Cofnij ostatni krok')}`
  }
  app.innerHTML=heading+`<div class="split guided"><section class="box stepCard"><div class=line><b>Wykonane serie</b><strong>${n} / ${steps.length}</strong></div><progress max="${steps.length}" value="${n}"></progress>${card}</section><section class="box"><h3>Kolejność ćwiczeń</h3><p>${active?'Każda zaliczona seria zapisuje się na tym urządzeniu.':'Możesz też zapisać cały trening ręcznie w zakładce Mój plan.'}</p>${exerciseSummary(w)}</section></div>`+run
 }
@@ -888,7 +890,7 @@ function checkDay(){
    if(today()!==date){checkDay();return}
    db.weights[date]=+e.target.elements.kg.value
    save();modal.close()
-   if(page===4)render()
+   if(page===4||db.flexKcal)render()
    msg('Waga zapisana w Postępach')
  }
 }
@@ -995,7 +997,7 @@ function configure(){
  const {age,sex,cm,kg,act,target}=p
  db.person={age,sex,cm,kg,act,target};db.weights[today()]=+kg
  }
- db.goal=goal();db.dailyGoals[today()]=db.goal
+ if(p.method==="manual")db.flexKcal=false;db.goal=goal();snapshotEnergy()
  db.avoid=p.avoid.split(',').map(x=>x.trim()).filter(Boolean)
  db.veggie=veggie=p.diet==='1'
  if(fresh)localStorage.formaCheckDate=today()
@@ -1013,6 +1015,160 @@ function configure(){
  }).join('')||'<p>Plan jest pusty. Ćwiczenia dodasz w atlasie.</p>'
  }
  screen()
+}
+db.burn??=[]
+const sports=['Siłownia','Bieganie','Rower','Spacer','Pływanie','Inny trening']
+const effort=[[3,3.5,6],[6.5,8.5,11],[4,6.8,10],[2.5,3.8,5],[4.8,6,9.8],[3,5,8]]
+function weightAt(date){
+ const last=Object.keys(db.weights).filter(d=>d<=date).sort().pop()
+ return +(db.weights[last]||db.person?.kg||'')||''
+}
+function burnSum(rows){return rows.reduce((a,x)=>a+x.kcal,0)}
+function burns(date){return db.burn.filter(x=>x.date===date)}
+function dailyEnergy(date=today()){
+ const p=db.person,kg=weightAt(date),extra=burnSum(burns(date))
+ if(!p||!db.flexKcal||!kg)return {goal:db.goal,extra}
+ const base=energyEstimate({...p,kg,act:0}).maintenance
+ const goal=round((base+extra)*[1,.9,1.07][p.target])
+ if(goal<1400||(+p.target===1&&kg/(p.cm/100)**2<18.5))return {goal:db.goal,extra}
+ return {goal,base,extra}
+}
+function toggleBurn(on){
+ db.flexKcal=on;snapshotEnergy()
+ save();render()
+}
+function burnPanel(){
+ const {base,extra,goal}=dailyEnergy()
+ return `<section class="box burnBox"><div class="line actions"><h3>Energia z treningów</h3><button class=on onclick="burnEditor()">+ Aktywność</button></div>
+ <div class=burnNumbers><div><small>Aktywne dzisiaj</small><b>${extra} kcal</b></div><div><small>Cel żywieniowy</small><b>${goal} kcal</b></div></div>
+ ${base?`<small>Baza ${base} + treningi ${extra} kcal · ${['utrzymanie','redukcja −10%','masa +7%'][db.person.target]}</small>`:'<small>Stały cel. Treningi nie zwiększają limitu.</small>'}
+ <div class="row actions"><button onclick="burnSettings()">${base?'Cel dynamiczny':'Ustaw cel dynamiczny'}</button><button onclick="garminBox()">Garmin</button></div></section>`
+}
+function burnSettings(){
+ popup('Cel kalorii',`<p>Stały cel może już obejmować treningi. W trybie dynamicznym zastępujemy wybrany poziom aktywności bazą siedzącą (spoczynek × 1,2). Dodajemy aktywne kcal z zapisanych treningów i stosujemy wybrany cel żywieniowy.</p><p>Szacunek najlepiej pasuje do pracy siedzącej. Pomija dodatkowy ruch w pracy. W dni bez wpisów zostaje sama baza z korektą celu.</p>
+ ${db.person?`<p>Waga do obliczeń · ${weightAt(today())} kg. Jeśli wynik spadnie poniżej 1400 kcal lub przy redukcji BMI spadnie poniżej 18,5, pozostanie stały cel.</p><button class=on onclick="modal.close();toggleBurn(true)">Włącz cel dynamiczny</button>`:'<button class=on onclick="calculator()">Najpierw oblicz cel z profilu</button>'}
+ <button onclick="modal.close();toggleBurn(false)">Stały · ${db.goal} kcal</button>`)
+}
+function burnHistory(start,end){
+ const rows=db.burn.map((x,i)=>({...x,i})).filter(x=>x.date>=start&&x.date<=end).sort((a,b)=>b.date.localeCompare(a.date))
+ return `<section class="box burnBox"><div class="line actions"><h3>Aktywne kcal · ${burnSum(rows)}</h3><button onclick="burnEditor()">+ Aktywność</button></div>
+ <small>${rows.reduce((s,x)=>s+x.min,0)} min w okresie · Serie zapisujesz oddzielnie w planie.</small>
+ <div class=burnList>${rows.map(x=>`<div class=line><div><b>${sports[x.sport]} · ${x.kcal} kcal</b><br><small>${dayKey(x.date)} · ${x.min} min · ${x.source}${x.km?' · '+x.km+' km':''}${x.hr?' · '+x.hr+' bpm':''}</small></div><button onclick="removeBurn(${x.i})">Usuń</button></div>`).join('')}</div></section>`
+}
+function dropBurn(i){
+ const [x]=db.burn.splice(i,1)
+ db.runs=db.runs.filter(r=>r[2]!==x.id)
+ if(db.burnBase?.[x.date]){
+ const {base,target}=db.burnBase[x.date]
+ db.dailyGoals[x.date]=round((base+burnSum(burns(x.date)))*[1,.9,1.07][target])
+ }
+}
+function removeBurn(i){
+ if(!confirm('Usunąć aktywność i powiązany wpis biegu?'))return
+ dropBurn(i);save();if(modal.open)modal.close();render()
+}
+function burnEditor(seed={}){
+ const date=seed.date||today()
+ popup('Dodaj aktywność',`<form class=fields id=burnForm>
+ <label>Data<input name=dt type=date max="${today()}" value="${date}" required></label>
+ ${selectBox('sport','Aktywność',sports,seed.sport||0)}
+ ${field('min','Czas (min)',seed.min||'',1,1440)}
+ ${selectBox('level','Intensywność',['Lekka','Średnia','Duża'],1)}
+ ${seed.total?`<label class=wide>Kalorie z pliku · ${seed.total} kcal<select name=mode><option value=total>Całkowite · odejmij spoczynek</option><option value=net>Już aktywne</option><option value=met>Oszacuj z czasu</option></select></label>`:''}
+ <label>Waga (kg)<input name=kg type=number min=1 max=500 step=0.1 value="${weightAt(date)}"></label>
+ <label>Aktywne kcal<input type=number name=active placeholder="Oblicz z czasu" min=1 max=20000 value="${seed.kcal||''}"></label>
+ <div class="wide energyGuide"><strong aria-live=polite id=burnPreview></strong>
+ <div>${seed.source||'Ręcznie'}${seed.km?' · '+seed.km+' km':''}${seed.hr?' · '+seed.hr+' bpm':''}</div>
+ <small>Wpisz tylko aktywne kcal z zegarka lub zostaw puste. Szacunek z czasu to (MET − 1) × 3,5 × kg × min / 200. Odejmujemy spoczynek. Nie dodawaj ponownie kalorii z tego samego treningu.</small></div>
+ <button class=on>Zapisz trening</button><button type=button onclick="garminBox()">Import z Garmin</button></form>`)
+ const f=document.getElementById('burnForm'),e=f.elements
+ function preview(){
+ const met=effort[e.sport.value][e.level.value]
+ const mode=e.mode?.value||'met',rest=3.5*e.kg.value*e.min.value/200
+ const kcal=+e.active.value||round(mode==='net'?seed.total:mode==='total'?seed.total-rest:(met-1)*rest)
+ e.kg.required=!e.active.value&&mode!=='net';e.level.disabled=!!e.active.value||mode!=='met'
+ document.getElementById('burnPreview').textContent=kcal>0?`≈ ${kcal} kcal · ${e.active.value?'z wpisu':mode==='met'?met.toLocaleString('pl-PL')+' MET':'z pliku'}`:'Podaj czas i wagę lub aktywne kcal'
+ return kcal
+ }
+ e.dt.onchange=()=>{e.kg.value=weightAt(e.dt.value);preview()}
+ f.oninput=preview;preview()
+ f.onsubmit=event=>{
+ event.preventDefault()
+ const kcal=preview(),date=e.dt.value,sport=+e.sport.value,min=+e.min.value
+ if(kcal<1||kcal>20000)return alert('Sprawdź dane treningu.')
+ const same=burns(date).filter(x=>x.sport===sport)
+ const key=seed.key||''
+ if(sport===1&&db.runs.some(r=>r[0]===date&&!r[2]&&r[1]===min)&&!confirm('W historii jest już bieg o tej długości. Dodać osobny bieg?'))return
+ if(key&&db.burn.some(x=>x.key===key))return alert('Ten trening już dodano.')
+ const old=same.find(x=>Math.abs(x.min-min)<=2&&!(key&&x.key))
+ if(old&&!confirm('Podobny trening jest już zapisany. Zastąpić poprzedni wpis?'))return
+ if(!old&&same.length&&!confirm('Masz już ten rodzaj aktywności w tym dniu. Dodać osobny trening?'))return
+ if(old)dropBurn(db.burn.indexOf(old))
+ const id='burn-'+Date.now()
+ db.burn.push({id,date,sport,min,kcal,key,source:seed.source||'Ręcznie',km:seed.km,hr:seed.hr})
+ if(sport===1)db.runs.push([date,min,id])
+ if(date!==today()&&db.burnBase?.[date]){
+ const {base,target}=db.burnBase[date]
+ db.dailyGoals[date]=round((base+burnSum(burns(date)))*[1,.9,1.07][target])
+ }
+ snapshotEnergy();save();modal.close();render();msg('Zapisano · '+kcal+' kcal')
+ }
+}
+function garminBox(){
+ popup('Garmin Connect',`<p>W Garmin Connect w przeglądarce otwórz trening, wybierz koło zębate → Eksportuj do TCX. Wczytaj plik i wybierz trening. Sprawdź rodzaj sportu oraz czy kalorie w pliku są całkowite, czy aktywne. Dane pozostają na urządzeniu.</p>
+ <label class=burnFile>Wybierz plik TCX<input type=file accept=".tcx,application/xml,text/xml" id=tcxFile></label>
+ <div id=importResult aria-live=polite></div>
+ ${window.webkit?.messageHandlers?.health?'<p>Możesz też zezwolić Garmin Connect na zapis treningów w Zdrowiu Apple i zsynchronizować zegarek. FORMA odczyta treningi Garmin z ostatnich 30 dni.</p><button class=on onclick="window.webkit.messageHandlers.health.postMessage(\'read\')">Pobierz ze Zdrowia Apple</button>':''}
+ <p>Bez pliku możesz przepisać czas i aktywne kcal z zegarka.</p><button onclick="burnEditor()">Wpisz ręcznie</button>`)
+ document.getElementById('tcxFile').onchange=async event=>{
+ const file=event.target.files[0]
+ if(!file)return
+ try{
+ if(file.size>25000000)throw Error()
+ showImports(parseTCX(await file.text()))
+ }catch{alert('Nie udało się odczytać treningu. Wybierz plik TCX do 25 MB.')}
+ }
+}
+function parseTCX(xml){
+ if(/<!DOCTYPE/i.test(xml))throw Error()
+ const doc=new DOMParser().parseFromString(xml,'application/xml')
+ const items=(x,name)=>Array.from(x.getElementsByTagNameNS('*',name))
+ const value=(x,n)=>items(x,n)[0]?.textContent.trim()
+ if(doc.querySelector('parsererror'))throw Error()
+ return items(doc,'Activity').map(a=>{
+ const laps=items(a,'Lap'),sum=n=>laps.reduce((s,l)=>s+Number(value(l,n)||0),0)
+ const start=Date.parse(value(a,'Id'))||Date.parse(laps[0]?.getAttribute('StartTime'))
+ const min=round(sum('TotalTimeSeconds')/60),km=round(sum('DistanceMeters')/10)/100
+ const total=laps.every(l=>+value(l,'Calories')>0)?round(sum('Calories')):0
+ const sport=['','Running','Biking'].indexOf(a.getAttribute('Sport'))
+ const hr=round(laps.reduce((s,l)=>s+Number(value(l,'AverageHeartRateBpm')||0)*Number(value(l,'TotalTimeSeconds')),0)/(60*min))
+ return {start,min,km,total,sport:sport<1?5:sport,hr:Number.isFinite(hr)?hr:0,source:'Garmin TCX'}
+ })
+}
+function showImports(rows){
+ const box=document.getElementById('importResult')
+ if(!box)return
+ box.textContent=''
+ for(const row of rows){
+ const date=new Date(row.start).toLocaleDateString('sv-SE')
+ if(!Number.isFinite(row.start)||date>today()||!(row.min>=1&&row.min<=1440))continue
+ const key='watch-'+row.start
+ const btn=document.createElement('button')
+ btn.disabled=db.burn.some(x=>x.key===key)
+ btn.textContent=dayKey(date)+' · '+sports[row.sport]+' · '+row.min+' min'+(row.total?' · '+row.total+' kcal w pliku':'')+(btn.disabled?' ✓':' →')
+ btn.onclick=()=>burnEditor({...row,date,key})
+ box.append(btn)
+ }
+ if(box.children.length===1&&!box.firstChild.disabled&&rows[0].source==='Garmin TCX'){box.firstChild.click();return}
+ if(!box.children.length)box.textContent='Brak dostępnych treningów. Sprawdź plik lub pozwolenia w Zdrowiu.'
+}
+
+function snapshotEnergy(){
+ const {goal,base}=dailyEnergy()
+ db.dailyGoals[today()]=goal
+ db.burnBase??={}
+ if(base)db.burnBase[today()]={base,target:db.person.target}
+ else delete db.burnBase[today()]
 }
 if(db.setupPending)configure();else enterApp()
 

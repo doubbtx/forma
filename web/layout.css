@@ -433,3 +433,14 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
 .energySteps{margin-top:14px;display:grid;gap:6px}
 .energySteps div{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .energySteps b{color:#fff}
+.burnBox{margin-block:16px;display:grid;gap:14px;min-width:0}
+.summaryBox .burnBox{background:#161819;padding:14px}
+.burnNumbers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.burnNumbers div{display:grid;gap:4px;padding:12px;background:#ffffff06;border-radius:12px}
+.burnNumbers b{font-size:clamp(16px,4vw,23px);color:#c3fa58}
+.burnNumbers div:first-child b{color:#74c9ff}
+.burnBox .line,.burnBox .row{flex-wrap:wrap;gap:8px}
+.burnList,#importResult{max-height:320px;overflow:auto}
+.burnList .line,#importResult button{padding-block:12px;border-top:1px solid #ffffff18}
+.burnFile input,#importResult button{display:block;width:100%;margin-block:10px}
+#burnForm .wide{grid-column:1/-1}

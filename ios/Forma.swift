@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import VisionKit
+import HealthKit
 import Vision
 import AVFoundation
 
@@ -22,9 +23,9 @@ struct FormaScreen: UIViewControllerRepresentable {
 final class CameraBridge: NSObject, WKScriptMessageHandler {
     weak var owner: Trainer?
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
-              message.body as? String == "start" else { return }
-        owner?.openCamera()
+        guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true else { return }
+        if message.name == "health", message.body as? String == "read" { owner?.readGarmin() }
+        if message.name == "scanner", message.body as? String == "start" { owner?.openCamera() }
     }
 }
 
@@ -32,11 +33,56 @@ final class Trainer: UIViewController, WKUIDelegate, WKNavigationDelegate, DataS
     private var web: WKWebView!
     private weak var activeScanner: DataScannerViewController?
 
+    private let health = HKHealthStore()
+    func readGarmin() {
+        guard HKHealthStore.isHealthDataAvailable() else { deliver([]); return }
+        let workouts = HKObjectType.workoutType()
+        let energy = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!
+        health.requestAuthorization(toShare: [], read: [workouts, energy]) { [weak self] ok, _ in
+            guard let self = self else { return }
+            guard ok else { self.deliver([]); return }
+            let now = Date()
+            let range = HKQuery.predicateForSamples(withStart: now.addingTimeInterval(-30 * 86400), end: now, options: .strictStartDate)
+            let order = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+            let query = HKSampleQuery(sampleType: workouts, predicate: range, limit: HKObjectQueryNoLimit, sortDescriptors: [order]) { [weak self] _, samples, _ in
+                var rows = [[String: Any]]()
+                for workout in samples as? [HKWorkout] ?? [] {
+                    let source = workout.sourceRevision.source
+                    guard source.bundleIdentifier.lowercased().hasPrefix("com.garmin.") || source.name.lowercased().contains("garmin") else { continue }
+                    let sport: Int
+                    switch workout.workoutActivityType {
+                    case .traditionalStrengthTraining, .functionalStrengthTraining: sport = 0
+                    case .running: sport = 1
+                    case .cycling: sport = 2
+                    case .walking, .hiking: sport = 3
+                    case .swimming: sport = 4
+                    default: sport = 5
+                    }
+                    var row: [String: Any] = ["start": Int(workout.startDate.timeIntervalSince1970.rounded()) * 1000,
+                        "min": max(1, Int((workout.duration / 60).rounded())), "sport": sport, "source": "Garmin · Zdrowie"]
+                    if let kcal = workout.statistics(for: energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()), kcal >= 1 {
+                        row["kcal"] = Int(kcal.rounded())
+                    }
+                    rows.append(row)
+                }
+                self?.deliver(rows)
+            }
+            self.health.execute(query)
+        }
+    }
+
+    private func deliver(_ rows: [[String: Any]]) {
+        DispatchQueue.main.async { [weak self] in
+            self?.web.callAsyncJavaScript("showImports(rows)", arguments: ["rows": rows], in: nil, in: .page, completionHandler: nil)
+        }
+    }
+
     override func loadView() {
         let config = WKWebViewConfiguration()
         let bridge = CameraBridge()
         bridge.owner = self
         config.userContentController.add(bridge, name: "scanner")
+        config.userContentController.add(bridge, name: "health")
         web = WKWebView(frame: .zero, configuration: config)
         web.uiDelegate = self
         web.navigationDelegate = self
