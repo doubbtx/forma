@@ -25,12 +25,12 @@ Odwrotne spięcia brzucha|Bez sprzętu|1|Połóż się na plecach, unieś ugięt
 const groups=['Wszystkie','Klatka piersiowa','Plecy','Nogi','Barki','Ramiona','Brzuch'],days=['Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota','Niedziela'],icon=n=>'<i data-lucide="'+n+'"></i>',icons=()=>lucide.createIcons(),group=i=>i>=60?[5,5,5,1,1,1,1,2,2,3,3,3,4,4,4,6,6][i-60]:i>=27?[3,2,3,3,3,2,5,5,2,3,4,6,4,3,4,5,1,1,2,2,2,3,3,3,4,2,5,5,5,6,6,6,6][i-27]:i>=24?(i===26?2:3):i<9?1:2+Math.floor((i-9)/3),db={likes:[],plan:[],food:{},goal:2000,...JSON.parse(localStorage.forma||"{}")},save=()=>localStorage.forma=JSON.stringify(db),unit=i=>i===22?'sek.':'powt.',esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;'),options=d=>days.map((x,j)=>`<option value="${j}" ${j===d?'selected':''}>${x}</option>`).join('')
 let newerTab=false,page=5,g=1,q='',day=(new Date().getDay()+6)%7,timer
 function msg(t){toast.innerText=t;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,2400)}
-function go(n){selectedPart='';page=n;q='';g=n===3?0:1;render();scrollTo(0,0)}
+function go(n){if(n!==5)pauseCardio();cardioPreview=false;selectedPart='';page=n;q='';g=n===3?0:1;render();scrollTo(0,0)}
 function render(){
 tabs.innerHTML=[[5,'Dzisiaj','sun'],[0,'Atlas','dumbbell'],[1,'Mój plan','calendar-days'],[2,'Odżywianie','apple'],[4,'Postępy','chart-no-axes-combined']].map(([id,title,symbol])=>`<button class="${page===id?'active':''}" onclick="go(${id})">${icon(symbol)}${title}</button>`).join('')
 fav.innerHTML=icon('heart');fav.classList.toggle('liked',page===3)
 if(db.flexKcal&&db.dailyGoals[today()]!==dailyEnergy().goal){snapshotEnergy();save()}
-if(page===5){if(app.dataset)app.dataset.workDate=today();todayPage();app.insertAdjacentHTML("beforeend",dashboard()+burnPanel());tickBreak()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
+if(page===5){if(app.dataset)app.dataset.workDate=today();if(db.cardioMode)cardioToday();else todayPage();if(!db.cardioMode||!db.cardioActive?.until)app.insertAdjacentHTML("beforeend",dashboard()+burnPanel());tickBreak()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
 app.innerHTML=`<div class="top line"><div><h1>${page?'Ulubione':'Atlas'} <span>ćwiczeń${page?'':' '}</span></h1><p>Wybierz partię mięśniową i dodaj ćwiczenia do swojego planu.</p></div><label>${icon('search')}<input type=search placeholder="Szukaj ćwiczenia..." oninput="q=this.value;selectedPart='';g=0;list()"></label></div><div class="row filters" id=filters></div><div id=results></div><footer>Zdjęcia ćwiczeń · <a href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a></footer>`.replace('Ulubione <span>ćwiczeń','Ulubione <span>ćwiczenia');list()}
 icons()}
 function muscleArt(j){
@@ -75,7 +75,9 @@ popup=(title,body)=>{modal.innerHTML=`<button class="round close" aria-label="Za
 aims=['Sylwetka i mięśnie','Siła','Wytrzymałość','Ogólna sprawność'],rest=['90–120 s','2–3 min','45–75 s','60–90 s']
 let draft,prefs
 function plan(){
+if(db.cardioMode){app.innerHTML='<div class="top line"><h1>Mój <span>plan</span></h1></div>'+cardioIntro();return}
 basePlan();weekHeader()
+app.querySelector('.top .actions').insertAdjacentHTML('beforeend','<button onclick="previewCardio()">Cardio w rytmie</button>')
 if(day===weekday())app.querySelector('.top').insertAdjacentHTML('afterend','<button class="on launchToday" onclick="go(5)">Dzisiaj · '+(workoutFor()?'Otwórz trening':'Przejdź do treningu')+'</button>')
 if(!db.personal&&db.runDays?.includes(day))app.querySelector('.filters').insertAdjacentHTML('afterend','<p>Opcjonalny spokojny bieg · 15–25 min. Możesz go zapisać w zakładce Dzisiaj.</p>')
 if(db.tip&&!db.personal)app.querySelector('.filters').insertAdjacentHTML('afterend',`<p>${db.tip}</p>`)
@@ -139,10 +141,10 @@ const sessionSum=xs=>xs.reduce((sum,x)=>sum+x.value,0)
 function progressData(){
  const end=today()
  let all=[...Object.entries(db.weights).map(([date,value])=>({date,value:+value,kind:'weight'})),...['sessions','runs'].flatMap(kind=>db[kind].map(([date,value],id)=>({date,value:+value,kind,id})))].filter(x=>x.date<=end).sort((a,b)=>a.date.localeCompare(b.date))
- const start=spanDays?shiftDate(end,1-spanDays):[end,...db.burn.map(x=>x.date),all[0]?.date||end].sort()[0]
+ const start=spanDays?shiftDate(end,1-spanDays):[end,...cardioLog().map(([d])=>d),...db.burn.map(x=>x.date),all[0]?.date||end].sort()[0]
  const rows=all.filter(x=>x.date>=start)
  const weights=rows.filter(x=>x.kind==='weight'),gym=rows.filter(x=>x.kind==='sessions'),runs=rows.filter(x=>x.kind==='runs')
- return {start,end,rows,weights,gym,sessions:gym,runs,active:new Set([...gym,...runs,...db.burn.filter(x=>x.date>=start&&x.date<=end)].map(x=>x.date)).size}
+ return {start,end,rows,weights,gym,sessions:gym,runs,active:new Set([...cardioLog().map(([date])=>({date})).filter(x=>x.date>=start&&x.date<=end),...gym,...runs,...db.burn.filter(x=>x.date>=start&&x.date<=end)].map(x=>x.date)).size}
 }
 function selectSpan(n){spanDays=n;selectedWeight='';historyLimit=10;render()}
 function weightPlot({weights,start,end}){
@@ -249,7 +251,7 @@ function stats(){
  const avg=w.length?kgText(sessionSum(w)/w.length):'—'
  app.innerHTML=`<div class=progressPage><div class="line top"><div><h1>Moje <span>postępy</span></h1><p>${dayKey(report.start)} – ${dayKey(report.end)}</p></div><div class=rangeTabs>${[7,30,90,0].map(n=>`<button aria-pressed="${n===spanDays}" onclick="selectSpan(${n})">${n?n+' dni':'Całość'}</button>`).join('')}</div></div>
  <div class=summaryTiles>${[['calendar-check','Aktywne dni',active],['dumbbell','Treningi siłowe',gym.length],['layers','Wykonane serie',sessionSum(gym)],['footprints','Bieganie',sessionSum(runs)+' min']].map(([i,t,v])=>`<div class=box>${icon(i)}<small>${t}</small><b>${v}</b></div>`).join('')}</div>
- <section class="box scaleBox"><div class="line actions"><h2>Masa ciała</h2><button class=on onclick="weightEditor()">${icon('plus')} Dodaj wagę</button></div>
+ ${cardioHistory(report.start,report.end)}<section class="box scaleBox"><div class="line actions"><h2>Masa ciała</h2><button class=on onclick="weightEditor()">${icon('plus')} Dodaj wagę</button></div>
  <div class=weightLayout><div>${weightPlot(report)}</div>
  <div class=weightFacts>${[['Ostatni pomiar',w.length?kgText(w.at(-1).value):'—'],['Zmiana od pierwszego',deltaText],['Średnia waga',avg],['Liczba pomiarów',w.length]].map(([t,v])=>`<div><small>${t}</small><b>${v}</b></div>`).join('')}</div></div></section>
  <div class=fitGrid><section class="box fitStack" id=strengthPanel>${strength()}</section><section class="box fitStack">${weekly()}</section></div><div class=sportGrid>${sportChart(report,'sessions')}${sportChart(report,'runs')}</div>
@@ -883,6 +885,7 @@ function todayPage(){
  app.innerHTML=heading+`<div class="split guided"><section class="box stepCard"><div class=line><b>Wykonane serie</b><strong>${n} / ${steps.length}</strong></div><progress max="${steps.length}" value="${n}"></progress>${card}</section><section class="box"><details class=orderList ${active||window.innerWidth>850?'open':''}><summary>Kolejność ćwiczeń · ${w.items.length}</summary><p>${active?'Każda zaliczona seria zapisuje się na tym urządzeniu.':'Możesz też zapisać cały trening ręcznie w zakładce Mój plan.'}</p>${exerciseSummary(w)}</details></section></div>`+run
 }
 function dailySummary(date,d){
+ if(db.cardioMode)return cardioBrief()
  const w=workoutFor(date)||snapshot(date,d)
  const run=db.personal?[0,2,4].includes(d):db.runDays?.includes(d)
  const running=db.runs.filter(([dt])=>dt===date).reduce((sum,x)=>sum+x[1],0)
@@ -897,14 +900,14 @@ function dailySummary(date,d){
 }
 function checkDay(){
  if(newerTab)return
- if(db.setupPending||document.hidden)return
+ if(db.setupPending||cardioPreview||document.hidden)return
  const date=today()
  if(modal.open){
    const existing=document.getElementById('dailyCheck')
    if(!existing||existing.dataset.date===date)return
    modal.close()
  }
- if(page===5&&app.dataset?.workDate!==date)render()
+ if(page===5&&app.dataset?.workDate!==date){pauseCardio();render()}
  if(localStorage.formaCheckDate===date)return
  const known=db.weights[date]!=null
  const label=new Date().toLocaleDateString('pl-PL',{day:'numeric',month:'long'})
@@ -1418,6 +1421,8 @@ function weekly(){
  const meals=Array.from({length:7},(_,i)=>db.food[dayKey(shiftDate(start,i))]).filter(x=>x?.length)
  const sum=xs=>xs.reduce((a,x)=>a+x[1],0)
  const metrics=[['Treningi siłowe',sessions.length],['Serie',sum(sessions)],['Bieganie',sum(runs)+' min'],['Aktywne kcal',burnSum(db.burn.filter(x=>within([x.date])))]]
+ const cardio=cardioLog().filter(within)
+ if(cardio.length||db.cardioMode)metrics.push(['Cardio w rytmie',cardio.length],['Czas cardio',cardio.reduce((n,[,x])=>n+x.min,0)+' min'])
  const avg=totals(meals.flat()).map(n=>round(n/(meals.length||1)))
  return `<h3>Raport tygodniowy</h3><div class=fitRow><button aria-label="Poprzedni tydzień" onclick="weekOffset--;this.closest('section').innerHTML=weekly()">←</button><b>${shortDay(start)} – ${dayKey(end)}</b><button aria-label="Następny tydzień" ${weekOffset?'':'disabled'} onclick="weekOffset++;this.closest('section').innerHTML=weekly()">→</button></div>
  <div class=fitPair>${metrics.map(([k,v])=>'<div class=fitPanel><small>'+k+'</small><strong>'+v+'</strong></div>').join('')}</div>
@@ -1528,4 +1533,186 @@ function matchMeals(){
  }).sort((a,b)=>a.score-b.score)
 }
 
-if(db.setupPending)configure();else enterApp()
+
+// Cardio w rytmie — oddzielny harmonogram, bez zmian w planie siłowym.
+const cardioMoves=[
+ ['Marsz w miejscu','Maszeruj sprężyście, pracuj ramionami i stawiaj stopy miękko.','Zwolnij i unoś stopy tylko trochę.'],
+ ['Krok dostawny','Zrób krok w bok, dostaw drugą stopę. Zmień stronę i dołącz ruch ramion.','Skróć krok, trzymaj dłonie na biodrach.'],
+ ['Przysiad','Cofnij biodra, ugnij kolana w kierunku palców i wstań na wydechu. Pięty zostają na ziemi.','Zrób płytki przysiad lub usiądź na stabilnym krześle i wstań.'],
+ ['Pajacyk bez skoku','Odstawiaj na zmianę stopę w bok i unoś ramiona. Jedna stopa zawsze zostaje na podłodze.','Unoś ręce tylko do wysokości klatki.'],
+ ['Boks w miejscu','Stań miękko na nogach. Wyprowadzaj na zmianę proste ciosy przed siebie bez blokowania łokci.','Zatrzymaj stopy i skróć ruch rąk.'],
+ ['Kolano do dłoni','Unieś kolano w kierunku przeciwnej dłoni. Zmień stronę, utrzymując tułów prosto.','Dotykaj dłonią uda, bez wysokiego unoszenia kolana.'],
+ ['Pompka przy ścianie','Dłonie na ścianie na wysokości klatki. Utrzymaj ciało w linii, zegnij łokcie ukośnie w tył i odepchnij się.','Podejdź bliżej ściany.'],
+ ['Pięty do pośladków','Przenoś ciężar z nogi na nogę i uginaj na zmianę kolana, kierując piętę w tył.','Unoś pięty niżej lub maszeruj.'],
+ ['Krok w tył','Cofnij jedną stopę, dotknij podłogi palcami i wróć. Zmieniaj nogi, utrzymuj stabilne biodra.','Dotykaj podłogi tuż za piętą.'],
+ ['Wspięcia na palce','Powoli unieś pięty, zatrzymaj na moment i spokojnie opuść. Możesz oprzeć dłoń o ścianę.','Unieś pięty tylko o centymetr.']
+]
+const cardioDays=[
+ ['Poniedziałek','Całe ciało',[0,2,1,6,3,5]],
+ ['Środa','Rytm i kondycja',[1,4,7,3,5,0]],
+ ['Piątek','Nogi i ramiona',[0,8,2,4,9,6]]
+]
+const cardioLevels=[[30,2],[40,2],[40,3]]
+const cardioMin=l=>8+6*cardioLevels[l][1]
+const cardioLog=()=>Object.entries(db.cardioLog||{}).sort(([a],[b])=>b.localeCompare(a))
+const cardioDay=()=>Math.floor(weekday()/2)%3
+const cardioLevel=()=>db.cardioLevel??0
+let cardioPreview=false,cardioTimer,cardioSelection
+function cardioIntro(){
+ const level=cardioLevel()
+ return `<section class="box cardioHero fitStack">
+ <small>3 DNI W TYGODNIU · BEZ SPRZĘTU</small><h2>Cardio w rytmie</h2>
+ <p>Trening w domu bez skoków. Potrzebujesz miejsca na krok w każdą stronę i wolnej ściany. Zacznij w tempie, w którym możesz rozmawiać.</p>
+ <div class=fitRow><strong>20–26 min</strong><span>6 ćwiczeń na trening</span></div>
+ ${db.cardioMode?'<button onclick="go(5)" class=on>Otwórz dzisiejszy trening</button><button onclick="switchCardio(false)">Wróć do planu siłowego</button>':'<button class=on id=activateCardio onclick="switchCardio(true)">Wybieram ten plan</button><small>Plan siłowy pozostanie zapisany. Cel kalorii i historia pozostaną bez zmian.</small>'}
+ </section>
+ <section class="box fitStack"><h3>Twój tydzień</h3>
+ ${cardioDays.map(([day,name,ids],j)=>`<details class=cardioDay ${j===cardioDay()?'open':''}><summary>${day} · ${name}</summary>
+ ${ids.map((i,k)=>`<div class=moveLine><b>0${k+1}</b><div><b>${cardioMoves[i][0]}</b><p>${cardioMoves[i][1]}</p><small>Łatwiej · ${cardioMoves[i][2]}</small></div></div>`).join('')}</details>`).join('')}
+ <p>Wtorek i czwartek · opcjonalny spacer 15–30 min. Weekend · spacer lub odpoczynek. Po przesunięciu treningu zostaw dzień przerwy między sesjami.</p></section>
+ <section class="box fitStack"><h3>Stopniuj wysiłek</h3>
+ <p>Każdy trening zaczyna się 4 minutami rozgrzewki i kończy 4 minutami spokojnego marszu. W przerwach maszeruj powoli lub odpocznij.</p>
+ ${db.cardioMode?cardioSelect(level):'<b>Start · 2 rundy po 30 s pracy i 30 s przerwy</b>'}
+ <small>Po 2 tygodniach, jeśli trening jest komfortowy, wybierz 40 s ruchu i 20 s przerwy. Po kolejnych 2 możesz dodać trzecią rundę. Zostań na łatwiejszym poziomie tak długo, jak potrzebujesz.</small>
+ <p>Ruch wspiera redukcję masy ciała. Zadbaj też o regularne posiłki i sen. Przerwij trening przy bólu, zawrotach głowy lub nietypowej duszności.</p></section>`
+}
+function cardioSelect(level){
+ return `<label class=fitStack>Poziom<select aria-label="Poziom cardio" onchange="db.cardioLevel=+this.value;save();render()">${cardioLevels.map(([sec,n],i)=>`<option value=${i} ${level===i?'selected':''}>${n} rundy · ${sec}/${60-sec} s · ${cardioMin(i)} min</option>`).join('')}</select></label>`
+}
+function previewCardio(){
+ cardioPreview=true
+ app.innerHTML='<div class="top line"><h1>Plan <span>cardio</span></h1><button onclick="leaveCardioPreview()">Wróć do FORMY</button></div>'+cardioIntro()
+ icons()
+ scrollTo(0,0)
+}
+function leaveCardioPreview(){
+ cardioPreview=false
+ if(db.setupPending){app.innerHTML='';configure()}else go(1)
+}
+function switchCardio(on){
+ pauseCardio()
+ if(db.setupPending){db.setupPending=false;db.avoid=[]}
+ cardioPreview=false
+ db.cardioMode=on
+ localStorage.formaCheckDate=today()
+ save();go(on?5:1)
+}
+function cardioBrief(){
+ if(db.cardioLog?.[today()])return '<h3>Cardio ukończone ✓</h3>'
+ if(db.cardioActive?.date===today())return '<h3>Cardio w rytmie · trening w toku</h3>'
+ if(![0,2,4].includes(weekday()))return '<h3>Dzień regeneracji</h3><p>Odpoczynek lub spokojny spacer 15–30 min.</p>'
+ return `<h3>${cardioDays[cardioDay()][1]}</h3><p>Cardio w rytmie · ${cardioMin(cardioLevel())} min</p>`
+}
+function cardioSteps({day,level}){
+ const [work,rounds]=cardioLevels[level]
+ const steps=[['Rozgrzewka',240,'Zacznij powolnym marszem. Rozruszaj barki, dodaj krok dostawny i stopniowo przyspiesz.']]
+ for(let r=1;r<=rounds;r++)for(const i of cardioDays[day][2]){
+  const [name,cue,easy]=cardioMoves[i]
+  steps.push([name,work,cue,easy,r],['Przerwa',60-work,'Zwolnij, złap oddech lub maszeruj w miejscu.',null,r])
+ }
+ steps.push(['Wyciszenie',240,'Przejdź do spokojnego marszu. Stopniowo zwalniaj, rozluźnij ramiona i oddychaj swobodnie.'])
+ return steps
+}
+function cardioToday(){
+ const session=db.cardioActive,done=db.cardioLog?.[today()]
+ const header='<div class="line top"><h1>Cardio <span>w rytmie</span></h1><button onclick="go(1)">Mój plan</button></div>'
+ if(done){
+  app.innerHTML=header+`<section class="box fitStack"><h2>Trening ukończony ✓</h2><strong>${cardioDays[done.day][1]} · ${done.min} min</strong><p>Zapisano w Postępach. Kalorie możesz dodać osobno z zegarka.</p><button onclick="go(4)">Zobacz postępy</button></section>`
+  return
+ }
+ if(!session||session.date!==today()){
+  const planned=[0,2,4].includes(weekday())
+  app.innerHTML=header+`<section class="box fitStack cardioHero">${cardioBrief()}
+  <small>Bez skoków · bez sprzętu · zachowaj tempo rozmowy</small>
+
+  ${planned?'':'<details open><summary>Chcę dziś przenieść trening</summary><p>Wybierz sesję, jeśli masz za sobą dzień odpoczynku. Zaplanowany dzień możesz wtedy pominąć.</p>'}
+  <label class=fitStack>Trening<select id=cardioChoice onchange="cardioSelection=+this.value">${cardioDays.map(([,name],j)=>`<option value=${j} ${(cardioSelection??cardioDay())===j?'selected':''}>${name}</option>`).join('')}</select></label>
+  ${cardioSelect(cardioLevel())}
+  <button class=on onclick="startCardio()">Zacznij trening</button>${planned?'':'</details>'}
+  </section>`+(!db.person?'<section class="box fitStack"><h3>Twoje odżywianie</h3><p>Cel kalorii jest przykładowy. Uzupełnij profil, aby go dopasować.</p><button onclick="calculator()">Oblicz cel z profilu</button></section>':'')
+  return
+ }
+ const steps=cardioSteps(session),[name,,cue,easy,r]=steps[session.pos]
+ app.innerHTML=header+`<section class="box fitStack cardioHero" id=cardioPlayer>
+ <small>${cardioDays[session.day][1]} · ${r?'Runda '+r+' z '+cardioLevels[session.level][1]:cardioMin(session.level)+' min'}</small>
+ <progress max="${steps.length}" value="${session.pos}"></progress><h2 aria-live=polite>${name}</h2><b id=cardioClock></b>
+ <p>${cue}</p>${easy?'<small>Łatwiej · '+easy+'</small>':''}
+ <div class=fitRow><button class=on onclick="toggleCardio()">${session.until?'Pauza':'Wznów'}</button><button onclick="cancelCardio()">Przerwij</button></div>
+ <small>${steps[session.pos+1]?'Dalej · '+steps[session.pos+1][0]:'Ostatni etap'} · Pozostaw ekran otwarty. Zmiana karty zatrzymuje czas.</small></section>`
+ if(session.until)keepCardioScreen()
+ tickCardio()
+}
+let cardioLock,lockPending=false
+async function keepCardioScreen(){
+ if(!navigator.wakeLock||cardioLock||lockPending||document.hidden)return
+ lockPending=true
+ try{
+  const lock=await navigator.wakeLock.request('screen')
+  if(!db.cardioActive?.until){await lock.release();return}
+  cardioLock=lock
+  lock.addEventListener('release',()=>{if(cardioLock===lock)cardioLock=null})
+ }catch{/* Ekran może się zablokować w trybie oszczędzania baterii. */}
+ finally{lockPending=false}
+}
+function releaseCardioScreen(){
+ cardioLock?.release().catch(()=>{})
+ cardioLock=null
+}
+function startCardio(){
+ const day=+document.getElementById('cardioChoice').value
+ db.cardioActive={date:today(),day,level:cardioLevel(),pos:0,until:Date.now()+240000}
+ save();render();scrollTo(0,0)
+}
+function pauseCardio(){
+ releaseCardioScreen()
+ clearTimeout(cardioTimer)
+ const s=db.cardioActive
+ if(s?.until){s.left=Math.max(0,s.until-Date.now());delete s.until;save()}
+}
+function toggleCardio(){
+ const s=db.cardioActive
+ if(s.until)pauseCardio()
+ else{s.until=Date.now()+s.left;save()}
+ render()
+}
+function cancelCardio(){
+ if(!confirm('Przerwać trening bez zaliczenia?'))return
+ pauseCardio();delete db.cardioActive;save();render()
+}
+function tickCardio(){
+ clearTimeout(cardioTimer)
+ const s=db.cardioActive,clock=document.getElementById('cardioClock')
+ if(!s||!clock)return
+ if(s.date!==today()){render();return}
+ const left=s.until?s.until-Date.now():s.left
+ if(s.until&&left<=0){
+  const next=cardioSteps(s)[++s.pos]
+  if(next)s.until=Date.now()+next[1]*1000
+  else{
+   releaseCardioScreen()
+   db.cardioLog??={}
+   db.cardioLog[s.date]={day:s.day,min:cardioMin(s.level)}
+   delete db.cardioActive
+  }
+  save();render();return
+ }
+ const sec=Math.ceil(left/1000)
+ clock.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
+ if(s.until)cardioTimer=setTimeout(tickCardio,Math.min(left,500))
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!newerTab&&document.hidden&&db.cardioActive?.until){pauseCardio();if(page===5)render()}
+})
+window.addEventListener('pagehide',()=>{if(!newerTab)pauseCardio()})
+function cardioHistory(start,end){
+ const rows=cardioLog().filter(([date])=>date>=start&&date<=end)
+ if(!rows.length)return ''
+ return `<section class="box fitStack"><h3>Cardio w rytmie · ${rows.reduce((n,[,x])=>n+x.min,0)} min</h3>${rows.map(([d,x])=>`<div class=fitRow><b>${dayKey(d)}</b><span>${cardioDays[x.day][1]} · ${x.min} min</span></div>`).join('')}</section>`
+}
+
+pauseCardio()
+if(location.hash==='#cardio'){
+ history.replaceState(null,'',location.pathname+location.search)
+ if(db.cardioMode)enterApp()
+ else previewCardio()
+}else if(db.setupPending)configure();else enterApp()

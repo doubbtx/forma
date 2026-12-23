@@ -585,3 +585,23 @@ dialog .fitCheck input{width:21px;height:21px;min-height:0;flex:none;accent-colo
 #energyPrefs select{min-height:46px;background:#121314;border:1px solid var(--b);padding:10px;border-radius:12px}
 #energyPrefs .fitPanel{margin:0;gap:8px;line-height:1.45}
 #energyPrefs button{white-space:normal;height:auto;min-height:46px;margin:0}
+
+/* Cardio w rytmie */
+.cardioHero{background:radial-gradient(ellipse at top right,#313f2077,transparent 65%),#1c1e20;border-color:#485832}
+.cardioHero h2,.cardioHero p,.cardioDay p{margin:0}
+.cardioHero>small:first-child,.moveLine>b{color:var(--l);font-weight:700;letter-spacing:.06em}
+.cardioHero .fitRow span{color:#d5ddce;font-size:14px}
+.cardioHero button{min-height:48px;white-space:normal;width:100%;margin:0}
+.cardioHero .fitRow button{width:auto}
+.cardioHero select{min-height:46px;background:#121314;border:1px solid var(--b);border-radius:12px;padding:10px}
+.cardioHero label{background:none;border:none;padding:0;margin:0}
+.cardioHero details label{margin-bottom:14px}
+.cardioDay summary{padding:8px 0;line-height:1.45}
+.moveLine{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;border-top:1px solid var(--b);padding:16px 0}
+.moveLine p{margin:6px 0;color:#e3e5e1}
+#cardioPlayer{text-align:center;justify-items:center;gap:18px}
+#cardioPlayer p{max-width:48ch}
+#cardioPlayer .fitRow{width:min(420px,100%)}
+#cardioPlayer progress{height:10px;margin:0}
+#cardioClock{font:800 clamp(56px,12vw,92px)/1 system-ui;color:var(--l);letter-spacing:-.04em}
+#fav:empty{display:none}
