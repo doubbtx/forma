@@ -633,3 +633,8 @@ dialog label.fitStack:has(#gymChoice){background:none;border:0;padding:0}
 @media(max-width:360px){#readyFood>.fitRow:nth-child(3){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 #readyFood .menuResult span{color:#f2f3f4}
 #menuServing [aria-pressed=false]{background:#202224;border-color:var(--b);color:white}
+#onlineMenu details{margin:0 0 4px;padding:0 10px 6px;border:0}
+#onlineMenu summary{padding:9px 0;font-size:14px}
+#onlineMenu details .menuResult{width:100%;margin-top:8px}
+#readyFood .menuSource{color:var(--l)}
+#readyFood .checkFood{color:#ffbf69}

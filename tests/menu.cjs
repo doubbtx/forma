@@ -24,6 +24,17 @@ assert.deepEqual(Object.values(JSON.parse(w.localStorage.forma).food).flat()[0].
 const sample={code:'3017620422003',product_name:'Test',quantity:'200 g',nutriments:{'energy-kcal_100g':165,proteins_100g:10,fat_100g:5,carbohydrates_100g:20}}
 assert.equal(w.onlineFood(sample).pack.size,200)
 assert.equal(w.onlineFood({...sample,nutriments:{}}),null)
+const popular=w.onlineFood({...sample,product_name:'Skyr 200 g',brands:'Milbona',unique_scans_n:200})
+const other=w.onlineFood({...sample,code:'4006381333931',product_name:'SKYR 400g',brands:'milbona',quantity:'400 g'})
+const warning=w.onlineFood({...sample,code:'5900197031755',product_name:'Skyr',brands:'Milbona',data_quality_errors_tags:['en:nutrition-error'],unique_scans_n:9999})
+const strawberry=w.onlineFood({...sample,code:'5900168531567',product_name:'Skyr truskawka',brands:'Milbona'})
+const ranked=w.rankedFoods([other,warning,strawberry,popular,popular],'skyr')
+assert.equal(ranked.length,2)
+assert.equal(ranked[0].code,popular.code)
+assert.equal(ranked[0].variants.length,2)
+assert.equal(ranked[0].variants[0].pack.size,400)
+assert.equal(ranked[0].variants[1].warning,true)
+assert.equal(w.rankedFoods([popular,strawberry],'skyr truskawka')[0].code,strawberry.code)
 async function test(){
  const f=get('#foodSearch')
  f.querySelector('input').value='pierogi'
@@ -34,6 +45,18 @@ async function test(){
  w.fetch=async url=>({ok:url.includes('search.openfoodfacts.org'),json:async()=>({hits:[sample]})})
  get('#onlineMenu').scrollIntoView=()=>{}
  await f.onsubmit({preventDefault(){}})
+ const input=f.querySelector('input')
+ let resolveOld,calls=0
+ w.fetch=async()=>{calls++;return new Promise(resolve=>{resolveOld=resolve})}
+ input.value='stare';input.oninput()
+ const obsolete=f.onsubmit({preventDefault(){}})
+ w.fetch=async()=>{calls++;return {ok:true,json:async()=>({hits:[{...sample,product_name:'Nowszy'}]})}}
+ for(const q of ['no','now','nowszy']){input.value=q;input.oninput()}
+ await new Promise(resolve=>setTimeout(resolve,750))
+ assert.equal(calls,2)
+ resolveOld({ok:true,json:async()=>({hits:[sample]})})
+ await obsolete
+ assert(get('#onlineMenu').textContent.includes('Nowszy'))
  get('#onlineMenu button').click()
  get('#portionForm').requestSubmit()
  assert.equal(Object.values(JSON.parse(w.localStorage.forma).food).flat()[1][1],330)

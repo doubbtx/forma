@@ -602,7 +602,7 @@ function menuMatches(q){
  return restaurantFoods.filter(({chain,row})=>{
   const label=foodWords(row[0]+' '+chain.aliases)
   return words.every(x=>label.includes(x)||label.replaceAll(' ','').includes(x))
- })
+ }).sort((a,b)=>foodMatch(b.row[0],q)-foodMatch(a.row[0],q))
 }
 function restaurantPortion({chain,row}){
  popup('Twoja porcja',`<div class=fitStack><small>${chain.name} · Polska</small><h3>${esc(row[0])}</h3>
@@ -634,33 +634,84 @@ function restaurantPortion({chain,row}){
 function readyFoodBox(){
  return `<section class="box fitStack" id=readyFood>
  <div class=fitRow><h3>Gotowe dania i produkty</h3><small>${restaurantFoods.length} pozycji z menu w Polsce</small></div>
- <form id=foodSearch><input type=search aria-label="Nazwa dania lub produktu" placeholder="Np. Drwal, Twister, skyr…" maxlength=90 required><button class=on>Szukaj online</button></form>
+ <form id=foodSearch><input type=search aria-label="Nazwa dania lub produktu" placeholder="Np. Drwal, Twister, skyr…" maxlength=90 required><button class=on>Szukaj</button></form>
  <div class=fitRow>${['Drwal','McDonald’s','KFC','Frytki'].map(n=>`<button type=button>${n}</button>`).join('')}</div>
  <div id=localMenu></div><div id=onlineMenu aria-live=polite></div>
- <small>Menu restauracji przeszukujesz od razu. „Szukaj online” wysyła nazwę do <a href="https://world.openfoodfacts.org/" target=_blank rel=noopener>Open Food Facts</a> (ODbL). Sprawdź wartości z etykietą.</small></section>`
+ <small>Po wpisaniu 3 znaków i krótkiej pauzie wyszukujemy też w <a href="https://world.openfoodfacts.org/" target=_blank rel=noopener>Open Food Facts</a> (ODbL). Najpierw szukamy w Polsce. Liczą się nazwa, kompletność danych i liczba skanów. Porównaj z etykietą.</small></section>`
 }
 function onlineFood(p){
  const name=String(p.product_name_pl||p.product_name||'').trim(),code=gtin(String(p.code||''))
  const row=[name,...['energy-kcal','proteins','fat','carbohydrates'].map(k=>p.nutriments?.[k+'_100g'])]
  if(!name||!code||row.slice(1).some((v,i)=>v==null||v===''||!Number.isFinite(+v)||+v<0||+v>(i?100:1000)))return null
  const brand=String(p.brands||'').replace(/\bxx:/g,'').trim().slice(0,60)
- return {code,row:[name.slice(0,130)+(brand?' · '+brand:''),...row.slice(1).map(v=>round(+v*100)/100)],pack:packageInfo(p),pl:(p.countries_tags||p.countries||[]).includes('en:poland')}
+ const pack=packageInfo(p)
+ const values=row.slice(1).map(v=>round(+v*100)/100)
+ const [kcal,protein,fat,carb]=values
+ const suspect=protein+fat+carb>104||Math.abs(kcal-4*(protein+carb)-9*fat)>Math.max(40,kcal*.3)
+ const errors=(p.data_quality_errors_tags||[]).some(tag=>/energy|nutrition|nutriment/.test(tag))
+ const title=name.slice(0,130)
+ const display=title+(brand&&!foodWords(title).includes(foodWords(brand))?' · '+brand:'')
+ return {code,row:[display,...values],pack,name:title,brand,pl:!!(p.countries_tags||p.countries||[]).includes('en:poland'),
+  scans:Math.max(0,Number(p.unique_scans_n)||0),complete:Math.min(1,Number(p.completeness)||0),warning:suspect||errors}
+}
+function foodMatch(name,q){
+ const title=foodWords(name),term=foodWords(q)
+ if(!term)return 0
+ if(title===term)return 60
+ if(title.startsWith(term+' '))return 48
+ if(title.startsWith(term))return 43
+ if((' '+title+' ').includes(' '+term+' '))return 38
+ if(title.includes(term)||title.replaceAll(' ','').includes(term.replaceAll(' ','')))return 32
+ const tokens=term.split(' ')
+ return 25*tokens.filter(x=>title.includes(x)).length/tokens.length
+}
+function rankedFoods(items,q){
+ const groups=new Map(),seen=new Set()
+ const scored=items.map(x=>{
+  const match=Math.max(foodMatch(x.name,q),foodMatch(x.row[0],q),foodMatch(x.brand,q))
+  const popularity=Math.min(12,Math.log2(x.scans+1)*2)
+  const score=match+popularity+8*x.complete+(x.pl?8:0)+(x.pack.size?4:0)+(x.brand?3:0)-(x.warning?40:0)
+  return {...x,score}
+ }).sort((a,b)=>b.score-a.score)
+ for(const x of scored){
+  if(seen.has(x.code))continue
+  seen.add(x.code)
+  // Group packaging variants without losing the barcode or its own nutrition values.
+  const brand=foodWords(x.brand)
+  let name=foodWords(x.name.replace(/\b\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l)\b/gi,' '))
+  if(brand)name=(' '+name+' ').replace(' '+brand+' ',' ').trim()
+  const key=[name,brand,x.pack.unit].join('|')
+  if(groups.has(key))groups.get(key).variants.push(x)
+  else groups.set(key,{...x,variants:[]})
+ }
+ return [...groups.values()]
 }
 const offCache=new Map()
 function bindFoodSearch(){
  const form=document.getElementById('foodSearch'),input=form.querySelector('input')
  const local=document.getElementById('localMenu'),online=document.getElementById('onlineMenu')
- let request
- function results(container,items,select,limit=8){
+ let request,pending
+ function productButton(item,select,withCode=false){
+  const {row,chain,pack,pl,scans,warning}=item,b=document.createElement('button')
+  b.type='button';b.className='menuResult'
+  const basis=chain?chain.name+' · 1 porcja':'100 '+pack.unit+(pack.size?' · opak. '+pack.size+' '+pack.unit:'')+(pl?' · PL':'')
+  const note=chain?'Tabela producenta':warning?'Sprawdź dane na etykiecie':scans?'Unikalne skany · '+scans.toLocaleString('pl-PL'):''
+  b.innerHTML=`<span>${esc(row[0])}<small>${basis}</small>${note?'<small class="'+(warning?'checkFood':chain?'menuSource':'')+'">'+note+'</small>':''}${withCode?'<small>Kod '+item.code+'</small>':''}</span><strong>${row[1]} kcal</strong>`
+  b.onclick=()=>select(item)
+  return b
+ }
+ function results(container,items,select,limit=5){
   container.replaceChildren()
   function append(offset){
    for(const item of items.slice(offset,offset+limit)){
-    const {row,chain,pack}=item,b=document.createElement('button')
-    b.type='button';b.className='menuResult'
-    const basis=chain?chain.name+' · 1 porcja':'Open Food Facts · 100 '+pack.unit+(pack.size?' · opak. '+pack.size+' '+pack.unit:'')
-    b.innerHTML=`<span>${esc(row[0])}<small>${basis}</small></span><strong>${row[1]} kcal</strong>`
-    b.onclick=()=>select(item)
-    container.append(b)
+    const others=item.variants||[]
+    container.append(productButton(item,select,others.length>0))
+    if(others.length){
+     const details=document.createElement('details')
+     details.innerHTML='<summary>Inne warianty i kody ('+others.length+')</summary>'
+     for(const other of others)details.append(productButton(other,select,true))
+     container.append(details)
+    }
    }
    if(items.length>offset+limit){
     const more=document.createElement('button')
@@ -672,11 +723,18 @@ function bindFoodSearch(){
   append(0)
  }
  function showLocal(){
-  request?.abort();request=null;online.replaceChildren()
+  clearTimeout(pending);request?.abort();request=null;online.replaceChildren()
   const q=input.value.trim()
   const items=q?menuMatches(q):(db.recentMeals||[]).map(name=>restaurantFoods.find(x=>x.row[0]===name)).filter(Boolean)
   results(local,items,restaurantPortion)
-  if(!items.length&&q)local.textContent='Brak w menu restauracji. Spróbuj wyszukiwania online.'
+  if(q.length>=3){
+   const key=q.toLowerCase()
+   if(offCache.has(key))showOnline(offCache.get(key))
+   else{
+    online.textContent='Szukam produktów…'
+    pending=setTimeout(()=>{if(form.isConnected)search()},600)
+   }
+  }else if(!items.length&&q)online.textContent='Wpisz co najmniej 3 znaki lub kliknij Szukaj.'
   if(items.length&&!q)local.insertAdjacentHTML('afterbegin','<small>Ostatnio dodane</small>')
  }
  function showOnline(items){
@@ -691,33 +749,38 @@ function bindFoodSearch(){
    }
   })
   online.insertAdjacentHTML('afterbegin','<small>Open Food Facts · '+(items.length?'produkty z pełnym makro':'brak pełnych wyników. Spróbuj innej nazwy lub zeskanuj kod.')+'</small>')
-  online.scrollIntoView({block:'center'})
+
  }
  input.oninput=showLocal
  document.querySelectorAll('#readyFood .fitRow button').forEach(b=>b.onclick=()=>{input.value=b.textContent;showLocal()})
- form.onsubmit=async e=>{
-  e.preventDefault()
+ form.onsubmit=e=>{e.preventDefault();clearTimeout(pending);return search()}
+ async function search(){
   const q=input.value.trim().toLowerCase()
-  if(q.length<2){online.textContent='Wpisz co najmniej dwa znaki.';return}
+  if(foodWords(q).length<2){online.textContent='Wpisz co najmniej dwa znaki.';return}
   if(offCache.has(q))return showOnline(offCache.get(q))
   if(request&&!request.signal.aborted)return
   const controller=request=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),12000)
   online.textContent='Szukam w Open Food Facts…'
   try{
-   const url='https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(q)+'&search_simple=1&action=process&json=1&page_size=30&fields=code,product_name,product_name_pl,brands,nutriments,quantity,product_quantity,product_quantity_unit,countries_tags'
+   const fields='code,product_name,product_name_pl,brands,nutriments,quantity,product_quantity,product_quantity_unit,countries,unique_scans_n,completeness,data_quality_errors_tags'
+   const phrase=q.replace(/[^\p{L}\p{N} ]/gu,' ').trim()
    async function load(address,key){
     const response=await fetch(address,{signal:controller.signal})
     if(!response.ok)throw Error()
     const rows=(await response.json())[key]
-    return rows.map(onlineFood).filter(Boolean).sort((a,b)=>Number(!!b.pl)-Number(!!a.pl))
+    return rows.map(onlineFood).filter(Boolean)
    }
-   let items
-   try{items=await load(url,'products')}
-   catch{
+   const query=text=>load('https://search.openfoodfacts.org/search?q='+encodeURIComponent(text)+'&page_size=40&fields='+fields,'hits')
+   let rows
+   try{
+    rows=await query(phrase+' AND countries:"en:poland"')
+    if(!rows.length&&!controller.signal.aborted)rows=await query(phrase)
+   }catch{
     if(controller.signal.aborted)throw Error()
-    items=await load('https://search.openfoodfacts.org/search?q='+encodeURIComponent(q)+'&page_size=30&fields=code,product_name,product_name_pl,brands,nutriments,quantity,product_quantity,product_quantity_unit,countries','hits')
+    rows=await load('https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(q)+'&search_simple=1&action=process&json=1&page_size=30&fields='+fields+',countries_tags','products')
    }
+   const items=rankedFoods(rows,q)
    if(controller!==request||!form.isConnected)return
    if(offCache.size>=25)offCache.delete(offCache.keys().next().value)
    offCache.set(q,items);showOnline(items)
@@ -746,7 +809,7 @@ lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.gram
 manual.onsubmit=e=>{e.preventDefault();let [n,...v]=new FormData(e.target).values();add([n,...v.map(Number)])};suggest()}
 function findProduct(q){
 document.getElementById('moreFoods').hidden=!q.trim()
-prod.innerHTML=products.map(([n],i)=>n.toLowerCase().includes(q.trim().toLowerCase())?`<option value="${i}">${esc(n)}</option>`:'').join('');measure()}
+prod.innerHTML=products.map(([n],i)=>foodWords(n).includes(foodWords(q))?`<option value="${i}">${esc(n)}</option>`:'').join('');measure()}
 function measure(){
 const star=document.getElementById('starProduct')
 star.disabled=!prod.value
