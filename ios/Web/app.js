@@ -64,14 +64,14 @@ function like(i){db.likes=db.likes.includes(i)?db.likes.filter(x=>x!==i):[...db.
 function detail(i,k=-1){
 let a=db.plan[k]||{d:day,s:3,r:i===22?30:10}
 modal.innerHTML=`<button class="round close" aria-label="Zamknij" onclick="modal.close()">${icon('x')}</button><h2>${data[i][0]}</h2><div class=steps><img src="${i}-0.jpg" alt="Start"><img src="${i}-1.jpg" alt="Ruch"></div><p>${data[i][3]}</p>${coach(i)}<h3>${k<0?'Dodaj do planu':'Edytuj ćwiczenie'}</h3><form id=editor class=fields><label>Dzień<select name=d>${options(a.d)}</select></label><label>Serie<input name=s type=number min=1 max=100 required value=${a.s}></label><label>${unit(i)}<input name=r type=number min=1 max=3600 required value=${a.r}></label><button class=on>Zapisz w planie</button></form>`
-editor.onsubmit=e=>{e.preventDefault();let f=e.target.elements;day=+f.d.value;db.plan[k<0?db.plan.length:k]={i,d:day,s:+f.s.value,r:+f.r.value};save();modal.close();if(page===1)render();msg('Zapisano • '+days[day])};icons();modal.showModal()}
+editor.onsubmit=e=>{e.preventDefault();let f=e.target.elements;day=+f.d.value;db.plan[k<0?db.plan.length:k]={i,d:day,s:+f.s.value,r:+f.r.value};save();modal.close();if(page===1)render();msg('Zapisano • '+days[day])};icons();modal.showModal();modal.scrollTop=0}
 function basePlan(){app.innerHTML=`<div class="line top"><h1>Mój <span>plan</span></h1><div class="row actions"><button onclick="wizard()">${icon('sparkles')} Generuj plan</button><button class=on onclick="go(0)">${icon('plus')} Dodaj ćwiczenie</button></div></div><div class="row filters">${days.map((d,j)=>`<button onclick="day=${j};render()" class="${day===j?'on':''}">${d} (${db.plan.filter(a=>a.d===j).length})</button>`).join('')}</div>`+(db.plan.map(({i,d,s,r},k)=>d!==day?'':`<div class="box line exercise"><img alt="" src="${i}-0.jpg"><h3>${data[i][0]}<br><small>${s} × ${r} ${unit(i)}</small></h3><button onclick="detail(${i},${k})" aria-label="Edytuj ćwiczenie">${icon("pencil")}<span>Edytuj</span></button><button aria-label="Usuń" onclick="db.plan.splice(${k},1);save();render()">${icon('trash-2')}</button><details class=how><summary>Jak wykonać ćwiczenie?</summary><div class=steps><img alt="Początek ruchu" src="${i}-0.jpg"><img alt="Druga faza ruchu" src="${i}-1.jpg"></div><p>${data[i][3]}</p>${coach(i)}</details></div>`).join('')||'<p>Brak ćwiczeń siłowych na ten dzień.</p>')}
 data.push(['Przysiad bez obciążenia','Bez sprzętu',0,'Rozstaw stopy na szerokość barków. Cofnij biodra, ugnij kolana w kierunku palców i wstań, dociskając całe stopy.'],['Most biodrowy','Bez sprzętu',0,'Leżąc na plecach, ugnij kolana. Napnij pośladki i unieś biodra do linii barki–kolana. Powoli opuść.'],['Superman','Bez sprzętu',0,'Połóż się na brzuchu, wzrok skieruj w dół. Unieś lekko ręce i nogi bez mocnego wyginania pleców. Powoli opuść.'])
 db.sessions??=[]
 db.weights??={}
 const today=()=>new Date().toLocaleDateString('sv-SE'),round=Math.round,field=(n,t,v='',min=0,max=9999,step=1)=>`<label>${t}<input required type=number name="${n}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`,
 selectBox=(n,t,arr,v=0)=>`<label>${t}<select name="${n}">${arr.map((x,i)=>`<option value="${i}" ${i==v?'selected':''}>${x}</option>`).join('')}</select></label>`,
-popup=(title,body)=>{modal.innerHTML=`<button class="round close" aria-label="Zamknij" onclick="modal.close()">×</button><h2>${title}</h2>${body}`;if(!modal.open)modal.showModal()},
+popup=(title,body)=>{modal.innerHTML=`<button class="round close" aria-label="Zamknij" onclick="modal.close()">×</button><h2>${title}</h2>${body}`;if(!modal.open)modal.showModal();modal.scrollTop=0},
 aims=['Sylwetka i mięśnie','Siła','Wytrzymałość','Ogólna sprawność'],rest=['90–120 s','2–3 min','45–75 s','60–90 s']
 let draft,prefs
 function plan(){
@@ -119,7 +119,17 @@ if(db.personal)swapPlan()
 db.plan=replace?draft:db.plan.concat(draft);db.prefs=prefs;db.tip=aims[prefs.aim]+' · Sugerowane przerwy '+rest[prefs.aim];day=prefs.days[0];save();modal.close();render()}
 function record(){
 let xs=db.plan.filter(x=>x.d===day)
-popup('Zakończ trening',`<p>Plan na dzień „${days[day]}”. Zaznacz wykonane ćwiczenia i popraw liczbę serii.</p><form id=done><input type=date name=date required max="${today()}" value="${today()}">${xs.map((x,j)=>`<div class="line checks" style="width:100%"><label><input type=checkbox name=c${j} checked>${data[x.i][0]}</label><div><input aria-label="Serie" type=number min=1 max=100 required name=s${j} value=${x.s}> serii</div></div>`).join('')}<button class=on>Zapisz w postępach</button></form>`)
+popup('Zakończ trening',`<p>Plan na dzień „${days[day]}”. Zaznacz wykonane ćwiczenia i popraw liczbę serii.</p><form id=done>
+ <label class=doneDate>Data treningu<input type=date name=date required max="${today()}" value="${today()}"></label>
+ <div class=doneList>
+ ${xs.map((x,j)=>`<div class=doneRow>
+ <label><input type=checkbox name=c${j} checked><span>${data[x.i][0]}</span></label>
+ <label>Serie<input type=number min=1 max=100 inputmode=numeric required name=s${j} value=${x.s} aria-label="Serie · ${data[x.i][0]}"></label>
+ </div>`).join('')}
+ </div><button class=on>Zapisz w postępach</button></form>`)
+done.onchange=e=>{
+ if(e.target.type==='checkbox')e.target.closest('.doneRow').querySelector('[type=number]').disabled=!e.target.checked
+}
 done.onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),sets=xs.reduce((s,x,j)=>s+(f.has('c'+j)?+f.get('s'+j):0),0);if(!sets)return alert('Wybierz wykonane ćwiczenia.');if(guidedRow(f.get('date'))>=0&&!confirm('Ten dzień ma już trening zapisany seriami. Dodać kolejny, osobny trening?'))return;db.sessions.push([f.get('date'),sets]);save();modal.close();go(4)}}
 let spanDays=30,historyKind='all',historyLimit=10,selectedWeight='',progressRows=[]
 const dayNum=d=>Date.parse(d+'T00:00:00Z')/86400000

@@ -115,10 +115,6 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
 #editor{grid-template-columns:1.7fr 1fr 1fr}
 #editor input,#editor select{height:var(--control)}
 #editor label{display:flex;flex-direction:column}
-#done .checks{display:grid;grid-template-columns:minmax(0,1fr) auto}
-#done .checks label{margin:0;flex-wrap:nowrap}
-#done .checks input[type=number]{width:72px}
-#done .checks input[type=checkbox]{flex-shrink:0}
 #toast{width:max-content;max-width:92vw;text-align:center}
 @media(min-width:951px) and (max-width:1080px){
   .filters button{padding-inline:13px}
@@ -452,12 +448,12 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
 .smartHelp form{display:block}
 .smartDays{max-height:225px;overflow:auto;margin-bottom:12px}
 .smartDays{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:6px}
-.smartDays label{display:flex;gap:10px;align-items:center;background:#ffffff06;padding:10px;border-radius:10px;min-height:44px;font-size:14px}
+.smartDays label{display:flex;width:auto;min-width:0;gap:10px;align-items:center;background:#ffffff06;padding:10px;border-radius:10px;min-height:44px;font-size:14px}
 .smartDays input{width:20px;height:20px;min-height:0;accent-color:#c3fa58}
 .smartHelp summary{cursor:pointer;color:#c3fa58}
 #burnForm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 #burnForm [hidden]{display:none}
-#burnForm label{display:grid;gap:6px;min-width:0;font-size:14px}
+#burnForm label{display:grid;width:100%;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;font-size:14px}
 #burnForm input,#burnForm select{width:100%;min-width:0;font-size:16px;box-sizing:border-box}
 #burnForm input[name=active]{font-size:24px;font-weight:700}
 .burnTabs,.burnPair,.quickValues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -479,3 +475,60 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
 #burnForm #timedBurn .burnPair{margin:12px 0}
 #burnForm .quickValues{margin:8px 0 0}
 #burnForm input{background:#121314;border:1px solid #373a3b;border-radius:12px;padding:10px;min-height:46px;color:white}
+
+/* Forms share the available column width, including native date controls on iOS. */
+dialog{overscroll-behavior:contain}
+dialog h2{overflow-wrap:anywhere}
+dialog>h2:first-of-type{padding-right:4px;min-height:36px}
+form>*,form label,.burnPair>*,.fields>*,.fields .wide,.smartHelp>*{min-width:0;max-width:100%}
+form label{width:auto}
+form input:not([type=checkbox]),form select{min-width:0;max-width:100%;box-sizing:border-box}
+form input[type=date],.history input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px;line-height:1.3}
+input::-webkit-date-and-time-value{text-align:left;min-height:1.3em}
+dialog form button,.burnBox button,.entry button,.actions button{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+form button svg,.checks input,.smartDays input{flex-shrink:0}
+#done{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:0}
+#done label{padding:0;margin:0;border:0;background:none;color:inherit;width:100%;gap:10px}
+#done .doneDate,#done .doneRow label:last-child{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;color:#bec2c9;font-size:13px}
+#done .doneDate input,#done .doneRow input[type=number]{background:#121314;border:1px solid var(--b);border-radius:11px;width:100%;min-height:44px;font-size:16px;padding:10px;color:white}
+.doneList{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.doneRow{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 70px;gap:12px;padding:12px;background:#171819;border:1px solid var(--b);border-radius:14px}
+.doneRow span{line-height:1.4;overflow-wrap:anywhere}
+#done .doneRow label:first-child{cursor:pointer;min-height:48px}
+.doneRow input[type=checkbox]{width:21px;height:21px;flex:none;margin:0;accent-color:var(--l)}
+.doneRow:has(:disabled){opacity:.6}
+#done .doneRow input[type=number]{text-align:center}
+#done button{min-height:48px}
+#setup .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+#setup .checks label{display:flex;align-items:center;min-height:44px;gap:7px;overflow-wrap:anywhere}
+#setup .checks input{margin:0;width:17px}
+#editor label,#lookup label{align-items:stretch;gap:0}
+#lunchEdit select,#lunchEdit .row>*{min-width:0}
+#lunchEdit label input{width:94px}
+#mealList button{min-width:0;gap:10px;overflow-wrap:anywhere}
+#mealList strong{flex-shrink:0}
+.burnToday button,.burnList .line>div,.smartCard>div,.journal .entry>div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#morningWeight{display:grid;grid-template-columns:minmax(0,1fr)}
+#morningWeight label{flex-wrap:wrap}
+#morningWeight input{flex:1 1 112px}
+@media(max-width:540px){
+ :is(#setup,#autoTraining,#calc,#automatic) > label:has(select),:is(#calc,#automatic) > label:has(input[name=cm]){grid-column:1/-1}
+ #weightEntry{grid-template-columns:minmax(0,1fr)}
+ .fields label:has(input:not([type=checkbox])){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:0}
+ .fields input:not([type=checkbox]),.fields select,#burnForm select,#lunchEdit select,.dinner select,.progressPage select{font-size:16px}
+ .fields .dayChoices label{display:block}
+ #lunchEdit .row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ #lunchEdit .row>*{width:100%;min-height:44px}
+ #mealList button{flex-wrap:wrap}
+ .dinner .actions{grid-template-columns:minmax(0,1fr)}
+ .dinner .actions>*{width:100%;min-height:44px}
+ .smartCard button,.burnBox .actions>button{flex:1 1 auto;min-height:44px}
+}
+@media(max-width:380px){
+ #burnForm .burnPair{grid-template-columns:minmax(0,1fr)}
+ #setup .checks{grid-template-columns:minmax(0,1fr)}
+ #nutrition label:has(select),#nutrition label:has([name=sizeOfPack]){grid-column:1/-1}
+ .fields .sizes button,.quickValues button{padding-inline:3px}
+ .burnNumbers div{padding:8px}
+ .burnNumbers b{font-size:15px}
+}
