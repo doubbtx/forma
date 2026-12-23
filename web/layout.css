@@ -608,3 +608,28 @@ dialog .fitCheck input{width:21px;height:21px;min-height:0;flex:none;accent-colo
 #gymFocus{line-height:1.45;color:var(--l);overflow-wrap:anywhere}
 dialog label.fitStack:has(#gymChoice){background:none;border:0;padding:0}
 #gymChoice{border:1px solid var(--b);background:#121314;min-height:44px;padding:10px;border-radius:12px}
+
+/* Menu restauracji i wyszukiwanie po nazwie */
+#readyFood{margin-bottom:var(--gap)}
+#readyFood a,#menuServing+small a{color:var(--l)}
+#foodSearch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:0}
+#foodSearch input,#foodSearch button,#menuServing button{margin:0;min-height:46px}
+#readyFood .fitRow button{flex:0 1 auto;padding:9px 16px}
+#readyFood :is(#localMenu,#onlineMenu):empty,#moreFoods[hidden]{display:none}
+#localMenu,#onlineMenu{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);font-size:14px;line-height:1.5;color:#bbbfc4}
+#readyFood .menuResult{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;white-space:normal;height:auto;padding:13px 15px;line-height:1.3;margin:0;background:#141617}
+.menuResult span{overflow-wrap:anywhere}
+.menuResult small{display:block;font-weight:400;margin-top:4px;font-size:12px}
+#readyFood .menuResult strong{font-size:15px}
+#readyFood .menuResult:hover,#menuServing [aria-pressed=true]{border-color:var(--l);background:#28311d;color:var(--l)}
+#menuServing .fitPanel{margin:0}
+#menuServing label{padding:0;border:0;background:none;margin:0}
+#menuServing input{padding:10px;border:1px solid var(--b);background:#121314;min-height:46px;border-radius:10px}
+@media(max-width:520px){
+ #foodSearch{grid-template-columns:minmax(0,1fr)}
+ #readyFood .fitRow button{flex:1 0 auto;white-space:nowrap;padding:8px;font-size:13px}
+ #readyFood .menuResult{padding:12px 10px}
+}
+@media(max-width:360px){#readyFood>.fitRow:nth-child(3){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+#readyFood .menuResult span{color:#f2f3f4}
+#menuServing [aria-pressed=false]{background:#202224;border-color:var(--b);color:white}

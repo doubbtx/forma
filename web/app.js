@@ -406,22 +406,347 @@ calc.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(e.tar
 if(goal<1400||(+p.target===1&&p.kg/(p.cm/100)**2<18.5)){estimate.innerText='Dla tych danych skonsultuj cel z dietetykiem.';return}
 estimate.innerHTML=`${energySteps(p)}<h3>Twój cel · ${goal} kcal</h3><p>Zapiszemy dzisiejszą wagę i stały cel. Tryb dynamiczny włączysz w sekcji Energia z treningów.</p><button id=applyGoal class=on>Zastosuj stały cel</button>`
 applyGoal.onclick=()=>{resetSmart();db.flexKcal=false;db.goal=goal;db.person=p;db.weights[today()]=+p.kg;snapshotEnergy();save();modal.close();render()}}}
+// Dane na jedną porcję z polskich tabel, kolejno kcal, białko, tłuszcz i węglowodany.
+const foodChains=[
+ {name:'McDonald’s',aliases:'mak maka maku mcdonalds mcd mc maczek',date:'09.12.2026',url:'https://cdn.mcdonalds.pl/uploads/20261208162018/352978-tabela-wo-8-11-2023-mop.pdf',items:[
+  ["Hamburger", 258, 13, 9.5, 29],
+  ["Cheeseburger", 306, 16, 13, 30],
+  ["Big Mac", 544, 27, 29, 42],
+  ["McRoyal", 547, 33, 29, 38],
+  ["WieśMac", 607, 31, 38, 35],
+  ["McChicken", 433, 21, 17, 48],
+  ["Jalapeño Burger", 303, 14, 14, 28],
+  ["Chikker", 407, 14, 18, 45],
+  ["Red Chikker", 342, 14, 9.3, 49],
+  ["McDouble", 408, 24, 21, 30],
+  ["McRoyal Podwójny", 798, 54, 47, 38],
+  ["WieśMac Podwójny", 967, 55, 67, 36],
+  ["McWrap Chrupiący Klasyczny", 572, 25, 23, 64],
+  ["McWrap Chrupiący Bekon DeLuxe", 648, 25, 33, 59],
+  ["Sałatka", 39, 1.9, 0.4, 5.4],
+  ["Sałatka Kurczak Premium", 329, 24, 17, 19],
+  ["Oliwa z Oliwek", 150, 0, 17, 0],
+  ["Sos 1000 Wysp", 82, 0.4, 8, 2.7],
+  ["Sos Vinegret", 187, 0.1, 20, 1.1],
+  ["Sos Jogurtowo-Koperkowy", 26, 0.5, 0.6, 4.4],
+  ["4 McNuggets", 175, 11, 8.3, 14],
+  ["5 McNuggets", 220, 14, 11, 16],
+  ["6 McNuggets", 262, 16, 12, 21],
+  ["9 McNuggets", 393, 25, 19, 31],
+  ["10 McNuggets", 440, 27, 22, 32],
+  ["15 McNuggets", 661, 41, 33, 48],
+  ["20 McNuggets", 873, 55, 42, 68],
+  ["Chrupiące marcheweczki", 35, 0.6, 0.2, 6.7],
+  ["Soczyste jabłuszka", 44, 0.2, 0.1, 9.7],
+  ["McTost Pieczarki i Ser", 285, 11, 14, 28],
+  ["McTost Bekon i Ser", 272, 13, 12, 28],
+  ["McTost Ser", 189, 7.4, 5.5, 27],
+  ["McMuffin Avocado", 283, 12, 14, 27],
+  ["McMuffin Jajko", 266, 14, 12, 25],
+  ["McMuffin Jajko i Bekon", 301, 16, 14, 25],
+  ["McMuffin Wieprzowy z Jajkiem", 410, 23, 24, 26],
+  ["McMuffin Farmerski", 376, 17, 22, 26],
+  ["McMuffin Twarożek i Rzodkiewka", 275, 8.9, 14, 26],
+  ["Pszenna Kajzerka Kurczak Premium", 444, 22, 16, 53],
+  ["Wieloziarnista Kajzerka Kurczak Premium", 462, 22, 20, 50],
+  ["Pszenna Podwójna Kajzerka Wieprzowa DeLuxe", 623, 30, 38, 41],
+  ["Wieloziarnista Podwójna Kajzerka Wieprzowa DeLuxe", 641, 31, 42, 37],
+  ["Pszenna Kajzerka Jajko i Pieczarki", 436, 17, 23, 41],
+  ["Wieloziarnista Kajzerka Jajko i Pieczarki", 454, 17, 27, 37],
+  ["Śniadaniowy McWrap z Jajecznicą i Bekonem", 356, 18, 14, 38],
+  ["Śniadaniowy McWrap z Jajecznicą i Pieczarkami", 369, 16, 16, 38],
+  ["Śniadaniowy McWrap z Jajecznicą i Wieprzowiną", 464, 24, 24, 38],
+  ["Frytki Małe", 229, 2.9, 11, 29],
+  ["Frytki Średnie", 327, 4.1, 15, 41],
+  ["Frytki Duże", 430, 5.4, 20, 54],
+  ["Ketchup", 14, 0.2, 0, 3.1],
+  ["Sos Słodko-Kwaśny", 51, 0.1, 0.4, 12],
+  ["Sos Barbeque", 44, 0.3, 0.4, 10],
+  ["Sos Czosnkowy", 168, 0.3, 18, 0.9],
+  ["Sos Śmietanowy", 108, 0.5, 11, 2.3],
+  ["Sos Sriracha Mayo", 66, 0.2, 5, 4.5],
+  ["Grzanki w saszetce", 58, 1.5, 1.1, 10],
+  ["McShaker Fries o smaku pizzy z serem", 335, 4.7, 16, 40],
+  ["Burger Drwala", 923, 39, 53, 71],
+  ["Burger Drwala Serowy", 974, 42, 56, 75],
+  ["Burger Drwala z Kurczakiem", 883, 33, 45, 87],
+  ["Burger Drwala z Żurawiną", 957, 39, 54, 79],
+  ["Burger Drwala na Ostro", 940, 40, 54, 72],
+  ["Frytki Zakręcone", 371, 3.6, 20, 41],
+  ["Chrupiące Serki Brie 3 szt.", 273, 13, 20, 11],
+  ["Dip Żurawinowy", 52, 0, 0.2, 12],
+  ["McCrispy Strips 1 szt.", 126, 9, 5.8, 9.2],
+  ["McCrispy Strips 2 szt.", 251, 17, 12, 18],
+  ["McCrispy Strips 3 szt.", 377, 26, 18, 28],
+  ["McCrispy Strips 4 szt.", 503, 35, 23, 37],
+  ["McCrispy Strips 5 szt.", 628, 43, 29, 46],
+  ["McCrispy Strips 6 szt.", 754, 52, 35, 58],
+  ["McCrispy Strips 8 szt.", 1005, 69, 47, 74],
+  ["McCrispy Strips 12 szt.", 1508, 104, 70, 111],
+  ["McCrispy Strips 16 szt.", 2010, 138, 94, 148],
+  ["Snack Wrap", 294, 12, 11, 36],
+  ["McCrispy Bacon Supreme", 609, 32, 26, 58],
+  ["Spicy McCrispy", 560, 29, 24, 55],
+  ["McCrispy", 550, 27, 23, 56],
+  ["McVeggie DeLuxe", 500, 21, 22, 51],
+  ["McWrap Veggie DeLuxe", 593, 22, 29, 57]
+ ]},
+ {name:'KFC',aliases:'kfc',date:'23.11.2026',url:'https://amrestcdn.azureedge.net/kfc-web-ordering/KFC/TOU/KFC_wartosci_odzywcze_23_11_2026.pdf',items:[
+  ["Hot Wings/ pikantne skrzydełka", 114, 7.0, 7.4, 5.0],
+  ["Hot & Spicy Bites/Chrupiące Bites", 291, 17, 18, 14],
+  ["Zinger Burger", 445, 25, 22, 36],
+  ["Zinger Max", 590, 41, 29, 41],
+  ["Zinger Ser&Bekon / Cheese&Bacon", 524, 30, 26, 40],
+  ["Grander Burger", 756, 37, 38, 61],
+  ["Grander Max", 1075, 60, 56, 81],
+  ["Longer", 309, 15, 8, 43],
+  ["CheeseBurger", 309, 17, 9, 40],
+  ["iTwist", 350, 11, 18, 38],
+  ["Twister", 579, 23, 30, 57],
+  ["Mega pocket", 715, 30, 37, 62],
+  ["Qurrito Grande", 1078, 46, 64, 80],
+  ["Qurrito", 692, 35, 38, 53],
+  ["Grander Kentucky Gold Burger", 842, 36, 45, 78],
+  ["Kentucky Gold Wrapper", 1197, 42, 77, 91],
+  ["Halloumi Vege Burger", 708, 31, 39, 55],
+  ["Twister Halloumi Vege", 697, 28, 44, 44],
+  ["Qurrito Śniadaniowe/Breakfast Qurrito", 548, 30, 35, 25],
+  ["Bajgiel śniadaniowy", 638, 29, 26, 70],
+  ["Ryż i Strips Sweet Chilli Standard", 697, 19, 16, 120],
+  ["Ryż i Strips Sweet Chilli Grande", 884, 24, 20, 152],
+  ["Ryż i Strips Orientalny Teriyaki Standard", 476, 14, 15, 73],
+  ["Ryż i Strips Orientalny Teriyaki Grande", 604, 17, 19, 92],
+  ["Bites Sweet Chilli Standard", 561, 27, 34, 37],
+  ["Bites Sweet Chilli Grande", 946, 46, 58, 62],
+  ["Bites Orientalny Teriyaki Standard", 567, 28, 34, 39],
+  ["Bites Orientalny Teriyaki Grande", 967, 47, 58, 67],
+  ["Cezar Poke/ Caesar Poke", 696, 31, 53, 24],
+  ["Frytki / French fries", 202, 3, 8, 30],
+  ["Duże Frytki / French fries large", 290, 4, 12, 43],
+  ["Kubełek Frytek/ French fries bucket", 605, 9, 26, 89],
+  ["Krążki cebulowe/ Onion rings (6 sztuk)", 192, 3, 9, 25],
+  ["Krążki cebulowe/ Onion rings (3 sztuki)", 96, 2, 5, 13],
+  ["Coleslaw/ Coleslaw salad", 147, 2, 10, 15],
+  ["Sos Sweet Chili/Sweet chili sauce", 43, 0, 0, 11],
+  ["Sos BBQ/ BBQ sauce", 26, 0, 0, 6],
+  ["Sos Majonezowy/ Mayo sauce", 109, 0, 11, 2],
+  ["Ketchup", 15, 0, 0, 3],
+  ["Sos Mango Bango/ Mango Bango sauce", 34, 0, 0, 8],
+  ["Sos Wasabi Mayo/ Wasabi Mayo Sauce", 92, 0, 9, 2],
+  ["Sos Extra Spicy ( Carolina sauce)", 23, 0, 0, 5],
+  ["Cheezy Patty", 314, 6, 21, 25],
+  ["Kentucky Gold Fries", 473, 6, 26, 50],
+  ["Sos czekoladowy/Chocolate sauce", 97, 1.1, 3.3, 15],
+  ["Sos truskawkowy / Strawberry sauce", 49, 0.2, 0.0, 12],
+  ["Churros bez sosu/ churros without sauce", 132, 2.6, 5, 18],
+  ["Sos żurawinowy/ Cranberry sauce", 48, 0.0, 0, 11],
+  ["Creamies Krówka/ fudge", 282, 5.4, 11, 41],
+  ["Creamies Czekolada / chocolate", 276, 5.6, 11, 39],
+  ["Kawa Espresso Doppio 100ml", 2, 0, 0, 0.3],
+  ["Kawa Espresso 50 ml", 1, 0, 0, 0.1],
+  ["Kawa z mlekiem/Coffe with milk 200 ml", 28, 2, 1, 3.0],
+  ["Kawa z mlekiem/Coffe with milk 400 ml", 56, 5, 1, 6.0],
+  ["Kawa Latte/Coffe Latte 200 ml", 66, 5, 2, 7.4],
+  ["Kawa Latte/Coffe Latte 400 ml", 132, 10, 4, 15],
+  ["Kawa Mokka/Mocha Coffee 200 ml", 184, 6, 5, 30],
+  ["Kawa Mokka/Mocha Coffee 400 ml", 368, 11, 9, 60],
+  ["Iced Latte Klasyczna/Classic Iced Latte", 111, 7, 5, 11],
+  ["Bubble Tea Mango 180 ml", 63, 0, 0, 17],
+  ["Bubble tea Mango 300 ml", 97, 1, 0, 25],
+  ["Bubble tea Mango 500 ml", 189, 1, 0, 50],
+  ["Bubble Tea Pink Grapefruit 180 ml", 63, 0, 0, 17],
+  ["Bubble Tea Pink Grapefruit 300 ml", 97, 1, 0, 25],
+  ["Bubble Tea Pink Grapefruit 500 ml", 189, 1, 0, 50],
+  ["Popcorn Chicken M", 282, 15, 16, 18.5],
+  ["Popcorn Chicken L", 563, 31, 33, 36.9],
+  ["Popcorn Chicken Loaded Gold", 739, 20, 42, 72.0],
+  ["Popcorn Chicken Loaded BBQ", 629, 20, 29, 71.9],
+  ["Doritos 100 g paczka", 480, 7, 22, 61.0],
+  ["Doritos i sos serowy nacho", 290, 4, 14, 34.8],
+  ["Sos Spicy Carolina dip", 46, 1, 0.3, 10.0],
+  ["Masala Naan Burger ( zinger)", 663, 30, 28, 73.6],
+  ["Masala Naan Burger ( strips)", 618, 27, 27, 67.9],
+  ["Masala Naan Halloumi Burger", 743, 33, 38, 68.3],
+  ["Curry Naan Burger ( zinger)", 669, 33, 31, 65.8],
+  ["Curry Naan Burger ( strips)", 681, 27, 34, 67.1],
+  ["Curry Naan Halloumi Burger", 697, 30, 33, 70.3],
+  ["Kentucky Gold Naan Burger", 728, 32, 33, 61.4],
+  ["Kentucky Gold Naan Halloumi Burger", 760, 29, 46, 57.0],
+  ["Masala Bowl", 576, 29, 29, 52.2],
+  ["Masala Halloumi Bowl", 764, 28, 38, 81.4],
+  ["Masala Lunchbox", 469, 22, 12, 72.1],
+  ["Masala Lunchbox Grande", 591, 26, 15, 92.3],
+  ["Curry Lunchbox", 590, 20, 30, 65.8],
+  ["Curry Lunchbox Grande", 797, 39, 44, 66.4],
+  ["Mango Lassi 180 ml", 318, 6, 7, 57.4],
+  ["Mango Lassi 300 ml", 496, 9, 10, 91.3],
+  ["Mango Lassi 500 ml", 780, 14, 16, 142.7],
+  ["Doom Burger ( Zinger)", 611, 33, 24, 49.8],
+  ["Doom Burger ( Strips)", 542, 27, 26, 49.5],
+  ["Double Doom", 862, 51, 45, 64.0],
+  ["Doom Loaded Fries", 348, 5, 15, 49.7],
+  ["Doom Dust", 17, 0, 0, 3.8],
+  ["Smoky Green Mayo Dip", 95, 0, 8, 6.1],
+  ["Doom Cola BBQ Dip", 55, 0, 0, 13.2],
+  ["Strips 2 sztuki", 213, 16, 14, 7.3],
+  ["Strips 5 sztuk", 533, 39, 35, 18.3],
+  ["Strips 15 sztuk", 1598, 117, 105, 54.9],
+  ["Hot Wings 7 sztuk", 717, 45, 47, 31.4],
+  ["Hot Wings 15 sztuk", 1536, 96, 101, 67.2]
+ ]}
+]
+const restaurantFoods=foodChains.flatMap(chain=>chain.items.map(row=>({chain,row})))
+const foodWords=s=>norm(s).replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim()
+function menuMatches(q){
+ const words=foodWords(q).split(' ').filter(x=>x&&x!=='z')
+ return restaurantFoods.filter(({chain,row})=>{
+  const label=foodWords(row[0]+' '+chain.aliases)
+  return words.every(x=>label.includes(x)||label.replaceAll(' ','').includes(x))
+ })
+}
+function restaurantPortion({chain,row}){
+ popup('Twoja porcja',`<div class=fitStack><small>${chain.name} · Polska</small><h3>${esc(row[0])}</h3>
+ <small>1 porcja · ${row[1]} kcal · ${macros(row)}</small>
+ <form id=menuServing class=fitStack><label class=fitStack>Liczba porcji<input type=number name=count min=0.01 max=50 step=any required inputmode=decimal value=1></label>
+ <div class=fitRow>${[.25,.5,1,2].map((x,i)=>`<button type=button data-count="${x}">${['¼','½','1','2'][i]}</button>`).join('')}</div>
+ <div class=fitPanel aria-live=polite></div><button class=on>Dodaj do dziennika</button></form>
+ <small>Dodatki i napój wpisz osobno. Receptura może się zmienić. <a target=_blank rel=noopener href="${chain.url}">Tabela producenta · ${chain.date}</a></small></div>`)
+ const form=document.getElementById('menuServing'),count=form.elements.count
+ function update(){
+  const n=+count.value,valid=count.validity.valid
+  const entry=[chain.name+' · '+row[0]+' × '+n.toLocaleString('pl-PL'),...row.slice(1).map((v,i)=>i?round(v*n*10)/10:round(v*n))]
+  form.querySelectorAll('[data-count]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.count===n))
+  form.querySelector('.fitPanel').innerHTML=valid?'<strong>'+entry[1]+' kcal</strong><small>'+macros(entry)+'</small>':'Sprawdź liczbę porcji.'
+  form.querySelector('.on').disabled=!valid
+  return valid?entry:null
+ }
+ form.oninput=update
+ form.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{count.value=b.dataset.count;update()})
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const entry=update()
+  if(!entry||!modal.open)return
+  db.recentMeals=[row[0],...(db.recentMeals||[]).filter(n=>n!==row[0])].slice(0,4)
+  modal.close();add(entry)
+ }
+ update()
+}
+function readyFoodBox(){
+ return `<section class="box fitStack" id=readyFood>
+ <div class=fitRow><h3>Gotowe dania i produkty</h3><small>${restaurantFoods.length} pozycji z menu w Polsce</small></div>
+ <form id=foodSearch><input type=search aria-label="Nazwa dania lub produktu" placeholder="Np. Drwal, Twister, skyr…" maxlength=90 required><button class=on>Szukaj online</button></form>
+ <div class=fitRow>${['Drwal','McDonald’s','KFC','Frytki'].map(n=>`<button type=button>${n}</button>`).join('')}</div>
+ <div id=localMenu></div><div id=onlineMenu aria-live=polite></div>
+ <small>Menu restauracji przeszukujesz od razu. „Szukaj online” wysyła nazwę do <a href="https://world.openfoodfacts.org/" target=_blank rel=noopener>Open Food Facts</a> (ODbL). Sprawdź wartości z etykietą.</small></section>`
+}
+function onlineFood(p){
+ const name=String(p.product_name_pl||p.product_name||'').trim(),code=gtin(String(p.code||''))
+ const row=[name,...['energy-kcal','proteins','fat','carbohydrates'].map(k=>p.nutriments?.[k+'_100g'])]
+ if(!name||!code||row.slice(1).some((v,i)=>v==null||v===''||!Number.isFinite(+v)||+v<0||+v>(i?100:1000)))return null
+ const brand=String(p.brands||'').replace(/\bxx:/g,'').trim().slice(0,60)
+ return {code,row:[name.slice(0,130)+(brand?' · '+brand:''),...row.slice(1).map(v=>round(+v*100)/100)],pack:packageInfo(p),pl:(p.countries_tags||p.countries||[]).includes('en:poland')}
+}
+const offCache=new Map()
+function bindFoodSearch(){
+ const form=document.getElementById('foodSearch'),input=form.querySelector('input')
+ const local=document.getElementById('localMenu'),online=document.getElementById('onlineMenu')
+ let request
+ function results(container,items,select,limit=8){
+  container.replaceChildren()
+  function append(offset){
+   for(const item of items.slice(offset,offset+limit)){
+    const {row,chain,pack}=item,b=document.createElement('button')
+    b.type='button';b.className='menuResult'
+    const basis=chain?chain.name+' · 1 porcja':'Open Food Facts · 100 '+pack.unit+(pack.size?' · opak. '+pack.size+' '+pack.unit:'')
+    b.innerHTML=`<span>${esc(row[0])}<small>${basis}</small></span><strong>${row[1]} kcal</strong>`
+    b.onclick=()=>select(item)
+    container.append(b)
+   }
+   if(items.length>offset+limit){
+    const more=document.createElement('button')
+    more.textContent='Pokaż więcej ('+(items.length-offset-limit)+')'
+    more.onclick=()=>{more.remove();append(offset+limit)}
+    container.append(more)
+   }
+  }
+  append(0)
+ }
+ function showLocal(){
+  request?.abort();request=null;online.replaceChildren()
+  const q=input.value.trim()
+  const items=q?menuMatches(q):(db.recentMeals||[]).map(name=>restaurantFoods.find(x=>x.row[0]===name)).filter(Boolean)
+  results(local,items,restaurantPortion)
+  if(!items.length&&q)local.textContent='Brak w menu restauracji. Spróbuj wyszukiwania online.'
+  if(items.length&&!q)local.insertAdjacentHTML('afterbegin','<small>Ostatnio dodane</small>')
+ }
+ function showOnline(items){
+  results(online,items,({code,row,pack})=>{
+   const known=db.savedFoods.find(x=>x.code===code)
+   scanBox();barcodeForm.elements.code.value=code
+   scanNote.innerText=known?'Zapisana etykieta':'Open Food Facts'
+   portionPrompt(code,known?.row||row,known?.pack||pack)
+   if(!(known?.pack||pack).size&&document.getElementById('portionForm')){
+    const mode=portionForm.elements.mode
+    mode.value='direct';mode.onchange()
+   }
+  })
+  online.insertAdjacentHTML('afterbegin','<small>Open Food Facts · '+(items.length?'produkty z pełnym makro':'brak pełnych wyników. Spróbuj innej nazwy lub zeskanuj kod.')+'</small>')
+  online.scrollIntoView({block:'center'})
+ }
+ input.oninput=showLocal
+ document.querySelectorAll('#readyFood .fitRow button').forEach(b=>b.onclick=()=>{input.value=b.textContent;showLocal()})
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const q=input.value.trim().toLowerCase()
+  if(q.length<2){online.textContent='Wpisz co najmniej dwa znaki.';return}
+  if(offCache.has(q))return showOnline(offCache.get(q))
+  if(request&&!request.signal.aborted)return
+  const controller=request=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),12000)
+  online.textContent='Szukam w Open Food Facts…'
+  try{
+   const url='https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(q)+'&search_simple=1&action=process&json=1&page_size=30&fields=code,product_name,product_name_pl,brands,nutriments,quantity,product_quantity,product_quantity_unit,countries_tags'
+   async function load(address,key){
+    const response=await fetch(address,{signal:controller.signal})
+    if(!response.ok)throw Error()
+    const rows=(await response.json())[key]
+    return rows.map(onlineFood).filter(Boolean).sort((a,b)=>Number(!!b.pl)-Number(!!a.pl))
+   }
+   let items
+   try{items=await load(url,'products')}
+   catch{
+    if(controller.signal.aborted)throw Error()
+    items=await load('https://search.openfoodfacts.org/search?q='+encodeURIComponent(q)+'&page_size=30&fields=code,product_name,product_name_pl,brands,nutriments,quantity,product_quantity,product_quantity_unit,countries','hits')
+   }
+   if(controller!==request||!form.isConnected)return
+   if(offCache.size>=25)offCache.delete(offCache.keys().next().value)
+   offCache.set(q,items);showOnline(items)
+  }catch{
+   if(controller===request&&form.isConnected)online.textContent='Baza online nie odpowiada. Spróbuj za chwilę lub użyj skanera. Menu restauracji działa też offline.'
+  }finally{clearTimeout(timeout);if(controller===request)request=null}
+ }
+ form.openMenu=q=>{input.value=q;showLocal();input.focus();form.scrollIntoView({block:'center'})}
+ showLocal()
+}
+
 function food(){
 let date=new Date().toLocaleDateString('pl-PL');log=db.food[date]??=[]
 let sums=[1,2,3,4].map(j=>round(log.reduce((s,x)=>s+(x[j]||0),0)*10)/10)
 remaining=dailyEnergy().goal-sums[0]
 app.innerHTML=`<div class="top line"><h1>Moje <span>odżywianie</span></h1><div class="row actions"><button onclick="calculator()">Oblicz cel</button><button class=on onclick="scanBox(true)">${icon('scan-line')} Skanuj kod</button></div></div>
-<div class="dash"><section class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
+${readyFoodBox()}<div class="dash"><section class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
 ${burnPanel()}<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();resetSmart();db.flexKcal=false;db.goal=+this.goal.value;snapshotEnergy();save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section><section class="box history" id=historyBox>${historyChart()}</section></div>
 ${foodTools()}<div class="split diary"><div class="box journal"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>${log.map((x,i)=>`<div class="line entry"><div>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div><button onclick="log.splice(${i},1);save();render()">Usuń</button></div>`).join('')||'<div class=emptyLog>'+icon('utensils')+'<h3>Brak wpisów na dziś</h3><p>Wybierz produkt z bazy lub dodaj własny posiłek.</p><button onclick="scanBox(true)">Skanuj kod</button></div>'}</div>
 <div class=box><h3>Baza produktów</h3><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
-<div id=foodShelf>${foodShelf()}</div><form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><select class=wide id=prod aria-label="Produkt" required onchange="measure()"></select><button type=button class=wide id=starProduct onclick="toggleProduct()"></button>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
+<div id=foodShelf>${foodShelf()}</div><form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><button type=button class=wide id=moreFoods hidden onclick="document.getElementById('foodSearch').openMenu(lookup.querySelector('input').value)">Szukaj w menu i online</button><select class=wide id=prod aria-label="Produkt" required onchange="measure()"></select><button type=button class=wide id=starProduct onclick="toggleProduct()"></button>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
 <details><summary>Wpisz własny posiłek</summary><form class=fields id=manual><input class=wide name=title placeholder="Nazwa posiłku" required>${field('cal','Kalorie', '',1)}${field('protein','Białko (g)',0,0,1000,.1)}${field('fat','Tłuszcze (g)',0,0,1000,.1)}${field('carb','Węglowodany (g)',0,0,1000,.1)}<button>Dodaj posiłek</button></form></details></div></div>
 <div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook()">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;db.veggie=veggie;save();suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div><footer>Plan i dziennik są zapisane lokalnie w tej przeglądarce.</footer>`
-findProduct('');lookup.elements.grams.oninput=measure
+bindFoodSearch();findProduct('');lookup.elements.grams.oninput=measure
 lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;add([products[i][0]+' '+g+' '+(db.savedFoods[i-startSaved]?.pack?.unit||'g'),...nutrients([[i,g]])],i)}
 manual.onsubmit=e=>{e.preventDefault();let [n,...v]=new FormData(e.target).values();add([n,...v.map(Number)])};suggest()}
-function findProduct(q){prod.innerHTML=products.map(([n],i)=>n.toLowerCase().includes(q.trim().toLowerCase())?`<option value="${i}">${esc(n)}</option>`:'').join('');measure()}
+function findProduct(q){
+document.getElementById('moreFoods').hidden=!q.trim()
+prod.innerHTML=products.map(([n],i)=>n.toLowerCase().includes(q.trim().toLowerCase())?`<option value="${i}">${esc(n)}</option>`:'').join('');measure()}
 function measure(){
 const star=document.getElementById('starProduct')
 star.disabled=!prod.value
@@ -1523,7 +1848,7 @@ function dashboard(){
  })
  return `<div class="fitGrid homeFit"><section class="box fitStack"><div class=fitRow><h3>Bilans dnia</h3><strong>${round(Math.abs(goal-sum[0]))} kcal ${sum[0]>goal?'ponad cel':'do celu'}</strong></div>
  ${macroTargets(goal).map((v,i)=>`<div class=fitMeter><small>${titles[i]}</small><progress style="accent-color:${colors[i]}" max="${v}" value="${sum[i]}"></progress><b>${round(sum[i])} / ${v}${i?' g':''}</b></div>`).join('')}
- <div class=fitRow><button class=on onclick="go(2);document.getElementById('lookup').scrollIntoView({block:'center'})">+ Posiłek</button><button onclick="scanBox(true)">${icon('scan-line')} Skanuj</button></div></section>
+ <div class=fitRow><button class=on onclick="go(2);document.getElementById('foodSearch').openMenu('')">+ Posiłek</button><button onclick="scanBox(true)">${icon('scan-line')} Skanuj</button></div></section>
  <section class="box fitStack"><div class=fitRow><h3>Masa ciała</h3><button onclick="weightEditor()">+ Pomiar</button></div>
  <strong>${last?kgText(+db.weights[last])+' · '+shortDay(last):'Brak pomiaru'}</strong><small>${weights.length>1?(diff>0?'+':'')+kgText(diff)+' od '+shortDay(weights.at(-2)):'Dwa pomiary pokażą zmianę wagi.'}</small>
  <details open><summary>Regeneracja partii</summary><small>Ostatnia seria na daną partię. Kolor wyróżnia dziś i wczoraj. Oceń gotowość po samopoczuciu.</small>
