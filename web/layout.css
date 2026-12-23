@@ -541,3 +541,43 @@ form button svg,.checks input,.smartDays input{flex-shrink:0}
  .burnNumbers div{padding:8px}
  .burnNumbers b{font-size:15px}
 }
+
+/* Trening, bilans i raport */
+.fitGrid,.fitPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.homeFit,.foodTools{margin-block:var(--gap)}
+.fitStack,.fitPanel,.fitPair label{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px;min-width:0}
+.fitPanel{padding:15px;background:#111314;border:1px solid var(--b);border-radius:14px;margin:14px 0}
+.fitPanel strong,.fitStack strong,#restClock{color:var(--l);font-size:18px}
+.fitPanel small,.fitStack small{line-height:1.45}
+.fitPair{gap:10px}
+.fitPair .fitPanel{margin:0;gap:4px}
+.fitPair label{gap:6px;color:#c6c8ca;font-size:14px}
+.fitRow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+.fitRow>*{min-width:0;max-width:100%;margin:0;overflow-wrap:anywhere}
+.fitRow button,.fitRow select{flex:1 1 auto;min-height:44px;white-space:normal;height:auto;padding:10px 12px}
+.fitRow button[hidden]{display:none}
+.fitRow h3{margin-right:auto}
+.fitStack>h3{margin:0}
+.fitStack select,.fitPanel input,.fitStack input:not([type=checkbox]){width:100%;min-width:0;font-size:16px;margin:0}
+.fitMeter{display:grid;align-items:center;grid-template-columns:95px minmax(0,1fr) auto;gap:10px;font-size:13px}
+.fitMeter small{font-size:13px}
+.box .fitMeter progress{margin:0;height:10px;min-width:0}
+.homeFit details .fitRow,#foodShelf .fitRow,#lunchEdit .fitRow{margin-top:12px}
+.homeFit .fitRow span{background:#121416;font-size:13px;border-radius:10px;padding:9px;color:#d4d7da}
+#foodShelf{margin-bottom:18px}
+#foodShelf .fitRow button{font-size:13px}
+#lunchEdit #recipeTitle{flex:1;min-width:0;text-align:left;font-size:16px}
+dialog .fitCheck{display:flex;align-items:center;gap:12px;min-height:48px;overflow-wrap:anywhere;border-bottom:1px solid var(--b);padding:10px 0}
+dialog .fitCheck input{width:21px;height:21px;min-height:0;flex:none;accent-color:var(--l)}
+.fitCheck input:checked+span{color:var(--l)}
+.liftChart{display:flex;align-items:end;gap:12px;overflow-x:auto;background:linear-gradient(180deg,#141718,#111213);padding:14px;border-radius:12px}
+.liftChart>div{display:grid;text-align:center;gap:6px;min-width:52px;flex:1;font-size:14px}
+.liftChart i{display:block;width:min(34px,100%);margin:auto;border-radius:6px 6px 1px 1px;background:linear-gradient(var(--l),#779f38)}
+.liftChart small{font-size:12px}
+@media(max-width:850px){.fitGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.fitPanel{padding:10px}.fitPair label{font-size:13px}.fitMeter{gap:5px;font-size:12px;grid-template-columns:83px minmax(0,1fr) auto}.fitMeter small{font-size:12px}.fitRow button{font-size:14px}}
+.homeFit .fitRow .recentMuscle{color:#ffbf69;background:#ffbf6912}
+.orderList{margin:0;border:0;padding:0}
+.orderList summary{font-size:17px}
+.liftChart>div{direction:ltr}
+.fitRow #restClock:empty{display:none}

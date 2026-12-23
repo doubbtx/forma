@@ -30,7 +30,7 @@ function render(){
 tabs.innerHTML=[[5,'Dzisiaj','sun'],[0,'Atlas','dumbbell'],[1,'Mój plan','calendar-days'],[2,'Odżywianie','apple'],[4,'Postępy','chart-no-axes-combined']].map(([id,title,symbol])=>`<button class="${page===id?'active':''}" onclick="go(${id})">${icon(symbol)}${title}</button>`).join('')
 fav.innerHTML=icon('heart');fav.classList.toggle('liked',page===3)
 if(db.flexKcal&&db.dailyGoals[today()]!==dailyEnergy().goal){snapshotEnergy();save()}
-if(page===5){if(app.dataset)app.dataset.workDate=today();todayPage();app.insertAdjacentHTML("beforeend",burnPanel())}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
+if(page===5){if(app.dataset)app.dataset.workDate=today();todayPage();app.insertAdjacentHTML("beforeend",dashboard()+burnPanel());tickBreak()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
 app.innerHTML=`<div class="top line"><div><h1>${page?'Ulubione':'Atlas'} <span>ćwiczeń${page?'':' '}</span></h1><p>Wybierz partię mięśniową i dodaj ćwiczenia do swojego planu.</p></div><label>${icon('search')}<input type=search placeholder="Szukaj ćwiczenia..." oninput="q=this.value;selectedPart='';g=0;list()"></label></div><div class="row filters" id=filters></div><div id=results></div><footer>Zdjęcia ćwiczeń · <a href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a></footer>`.replace('Ulubione <span>ćwiczeń','Ulubione <span>ćwiczenia');list()}
 icons()}
 function muscleArt(j){
@@ -252,7 +252,7 @@ function stats(){
  <section class="box scaleBox"><div class="line actions"><h2>Masa ciała</h2><button class=on onclick="weightEditor()">${icon('plus')} Dodaj wagę</button></div>
  <div class=weightLayout><div>${weightPlot(report)}</div>
  <div class=weightFacts>${[['Ostatni pomiar',w.length?kgText(w.at(-1).value):'—'],['Zmiana od pierwszego',deltaText],['Średnia waga',avg],['Liczba pomiarów',w.length]].map(([t,v])=>`<div><small>${t}</small><b>${v}</b></div>`).join('')}</div></div></section>
- <div class=sportGrid>${sportChart(report,'sessions')}${sportChart(report,'runs')}</div>
+ <div class=fitGrid><section class="box fitStack" id=strengthPanel>${strength()}</section><section class="box fitStack">${weekly()}</section></div><div class=sportGrid>${sportChart(report,'sessions')}${sportChart(report,'runs')}</div>
  ${burnHistory(report.start,report.end)}<section class=box id=statLog>${progressHistory()}</section></div>`
  linkWeightChart(report)
 }
@@ -269,7 +269,9 @@ const recipes=[
 let log,remaining,offset=0,veggie=!!db.veggie,choices=[]
 const macros=x=>`B ${x[2]??'–'} g · T ${x[3]??'–'} g · W ${x[4]??'–'} g`,
 nutrients=items=>[1,2,3,4].map(j=>items.reduce((s,[i,g])=>s+products[i][j]*g/100,0)).map((v,i)=>i?round(v*10)/10:round(v))
-function add(row){snapshotEnergy();(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano do dziennika')}
+function add(row,i){
+if(i!=null)db.recentFoods=[i,...(db.recentFoods||[]).filter(j=>j!==i)].slice(0,6)
+snapshotEnergy();(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano do dziennika')}
 const activityLevels=[
  ['Siedząca',1.2,'Większość dnia siedzisz, mało chodzisz i rzadko ćwiczysz.'],
  ['Lekka',1.375,'Pracujesz głównie na siedząco i regularnie spacerujesz lub robisz 1–3 lekkie treningi w tygodniu.'],
@@ -327,16 +329,20 @@ remaining=dailyEnergy().goal-sums[0]
 app.innerHTML=`<div class="top line"><h1>Moje <span>odżywianie</span></h1><div class="row actions"><button onclick="calculator()">Oblicz cel</button><button class=on onclick="scanBox(true)">${icon('scan-line')} Skanuj kod</button></div></div>
 <div class="dash"><section class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
 ${burnPanel()}<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();resetSmart();db.flexKcal=false;db.goal=+this.goal.value;snapshotEnergy();save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section><section class="box history" id=historyBox>${historyChart()}</section></div>
-<div class="split diary"><div class="box journal"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>${log.map((x,i)=>`<div class="line entry"><div>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div><button onclick="log.splice(${i},1);save();render()">Usuń</button></div>`).join('')||'<div class=emptyLog>'+icon('utensils')+'<h3>Brak wpisów na dziś</h3><p>Wybierz produkt z bazy lub dodaj własny posiłek.</p><button onclick="scanBox(true)">Skanuj kod</button></div>'}</div>
+${foodTools()}<div class="split diary"><div class="box journal"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>${log.map((x,i)=>`<div class="line entry"><div>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div><button onclick="log.splice(${i},1);save();render()">Usuń</button></div>`).join('')||'<div class=emptyLog>'+icon('utensils')+'<h3>Brak wpisów na dziś</h3><p>Wybierz produkt z bazy lub dodaj własny posiłek.</p><button onclick="scanBox(true)">Skanuj kod</button></div>'}</div>
 <div class=box><h3>Baza produktów</h3><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
-<form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><select class=wide id=prod aria-label="Produkt" required onchange="measure()"></select>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
+<div id=foodShelf>${foodShelf()}</div><form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><select class=wide id=prod aria-label="Produkt" required onchange="measure()"></select><button type=button class=wide id=starProduct onclick="toggleProduct()"></button>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
 <details><summary>Wpisz własny posiłek</summary><form class=fields id=manual><input class=wide name=title placeholder="Nazwa posiłku" required>${field('cal','Kalorie', '',1)}${field('protein','Białko (g)',0,0,1000,.1)}${field('fat','Tłuszcze (g)',0,0,1000,.1)}${field('carb','Węglowodany (g)',0,0,1000,.1)}<button>Dodaj posiłek</button></form></details></div></div>
 <div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook()">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;db.veggie=veggie;save();suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div><footer>Plan i dziennik są zapisane lokalnie w tej przeglądarce.</footer>`
 findProduct('');lookup.elements.grams.oninput=measure
-lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;add([products[i][0]+' '+g+' '+(db.savedFoods[i-startSaved]?.pack?.unit||'g'),...nutrients([[i,g]])])}
+lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;add([products[i][0]+' '+g+' '+(db.savedFoods[i-startSaved]?.pack?.unit||'g'),...nutrients([[i,g]])],i)}
 manual.onsubmit=e=>{e.preventDefault();let [n,...v]=new FormData(e.target).values();add([n,...v.map(Number)])};suggest()}
 function findProduct(q){prod.innerHTML=products.map(([n],i)=>n.toLowerCase().includes(q.trim().toLowerCase())?`<option value="${i}">${esc(n)}</option>`:'').join('');measure()}
-function measure(){if(typeof gramUnit!=='undefined')gramUnit.innerText='Porcja ('+(db.savedFoods[+prod.value-startSaved]?.pack?.unit||'g')+')';let g=+lookup.elements.grams.value;if(!prod.value||!g){amount.innerText='Wybierz produkt i gramaturę';return}let x=['',...nutrients([[+prod.value,g]])];amount.innerHTML=`<strong>${x[1]} kcal</strong><br><small>${macros(x)}</small>`}
+function measure(){
+const star=document.getElementById('starProduct')
+star.disabled=!prod.value
+star.textContent=db.starFoods.includes(+prod.value)?'★ Usuń z ulubionych':'☆ Dodaj do ulubionych'
+if(typeof gramUnit!=='undefined')gramUnit.innerText='Porcja ('+(db.savedFoods[+prod.value-startSaved]?.pack?.unit||'g')+')';let g=+lookup.elements.grams.value;if(!prod.value||!g){amount.innerText='Wybierz produkt i gramaturę';return}let x=['',...nutrients([[+prod.value,g]])];amount.innerHTML=`<strong>${x[1]} kcal</strong><br><small>${macros(x)}</small>`}
 recipes.push(
 ['Wrap z indykiem i awokado',[[45,70],[26,140],[22,60],[9,60],[29,40],[2,5]],'Usmaż indyka na oliwie do pełnego ścięcia. Posmaruj tortillę jogurtem, dodaj mięso, ogórek i awokado. Zwiń.'],
 ['Wrap z jajkiem i szpinakiem',[[45,65],[11,110],[57,60],[13,90],[27,25],[33,5]],'Podduś szpinak na maśle, dodaj jajka i smaż do ścięcia. Przełóż na tortillę, dodaj pomidor i ser, zwiń.'],
@@ -368,22 +374,36 @@ if(!x[5]?.items)return ''
 let {items,portions}=x[5]
 return `<details class=mealDetails><summary>Skład porcji</summary><small>${items.map(([i,g])=>esc(products[i][0])+' · '+(g/portions).toLocaleString('pl-PL',{maximumFractionDigits:2})+' '+foodUnit(i)).join('<br>')}</small></details>`}
 function foodUnit(i){return db.savedFoods[i-startSaved]?.pack?.unit||'g'}
-function editLunch([name,items,recipe]){
+function editLunch([name,items,recipe,count=1],index=-1){
 let draft=items.map(([i,g])=>[i,g])
-popup(name,`<p>${recipe}</p><small>Wpisz ilości dla całego dania. Mięso zważ przed obróbką. Wpisz 0, by pominąć składnik.</small>
-<form id=lunchEdit><div id=lunchItems></div><div class="row"><select aria-label="Dodatkowy składnik" name=extra>${products.map(([n],i)=>`<option value="${i}">${esc(n)}</option>`).join('')}</select><button type=button id=extraBtn>+ Składnik</button></div>
-<label>Liczba równych porcji<input name=servings type=number min=1 max=100 value=1 required></label>
-<div class=cue id=lunchTotal aria-live=polite></div><button class=on type=submit>Zapisz jedną porcję</button></form>`)
+popup(esc(name)||'Nowy przepis',`<p>${esc(recipe)}</p><small>Wpisz ilości dla całego dania. Mięso zważ przed obróbką. Wpisz 0, by pominąć składnik.</small>
+<form id=lunchEdit><label>Nazwa<input id=recipeTitle maxlength=90 required></label><div id=lunchItems></div><div class="row"><select aria-label="Dodatkowy składnik" name=extra>${products.map(([n],i)=>`<option value="${i}">${esc(n)}</option>`).join('')}</select><button type=button id=extraBtn>+ Składnik</button></div>
+<label>Liczba równych porcji<input name=servings type=number min=1 max=100 value="${count}" required></label>
+<div class=cue id=lunchTotal aria-live=polite></div><button class=on type=submit>Zapisz jedną porcję</button><div class=fitRow><button type=button id=saveMeal>${index<0?'Zapisz przepis':'Aktualizuj przepis'}</button><button type=button id=shopMeal>+ Lista zakupów</button></div></form>`)
 modal.scrollTop=0
 let f=lunchEdit
+const title=f.querySelector('#recipeTitle')
+title.value=name
+f.querySelector('#saveMeal').onclick=()=>{
+ const row=recalc()
+ if(!row)return msg('Podaj nazwę, ilości i liczbę porcji')
+ db.myMeals[index<0?db.myMeals.length:index]=[row[0],row[5].items,recipe,row[5].portions]
+ save();render();myKitchen()
+}
+f.querySelector('#shopMeal').onclick=()=>{
+ const row=recalc()
+ if(!row)return msg('Podaj nazwę, ilości i liczbę porcji')
+ for(const [i,g] of row[5].items)db.basket[i]={done:false,g:g+(db.basket[i]?.done?0:db.basket[i]?.g||0)}
+ save();render();shopping()
+}
 function paint(){
 lunchItems.innerHTML=draft.map(([i,g],j)=>`<label>${esc(products[i][0])}<input type=number min=0 max=50000 step=any required inputmode=decimal data-idx="${j}" value="${g}"><span>${foodUnit(i)}</span></label>`).join('')}
 function recalc(){
 let count=+f.elements.servings.value
-let ok=f.checkValidity()&&draft.some(([,g])=>g>0)
+let ok=title.value.trim()&&f.checkValidity()&&draft.some(([,g])=>g>0)
 f.querySelector('[type=submit]').disabled=!ok
 if(!ok){lunchTotal.innerText='Uzupełnij składniki i liczbę porcji.';return}
-let row=lunchRow(name,draft,count)
+let row=lunchRow(title.value.trim(),draft,count)
 lunchTotal.innerHTML=`<strong>Porcja · ${row[1]} kcal</strong><br>${macros(row)}<br><small>Całość · ${nutrients(draft)[0]} kcal</small>`
 return row}
 f.oninput=e=>{let j=e.target.dataset.idx;if(j!==undefined)draft[j][1]=+e.target.value;recalc()}
@@ -393,15 +413,11 @@ let input=lunchItems.querySelectorAll('input')[j];input.focus();input.select()}
 f.onsubmit=e=>{e.preventDefault();let x=recalc();if(x&&modal.open){modal.close();add(x)}}
 paint();recalc()}
 function suggest(next=false){
-let target=Math.min(remaining,650)
-choices=recipes.filter(eligibleMeal).map(([n,items,r])=>{
-let factor=Math.min(1.5,Math.max(.75,Math.floor(target/nutrients(items)[0]*4)/4))
-let qty=items.map(([i,g])=>[i,round(g*factor)])
-return {name:n,row:[n+' × '+factor,...nutrients(qty)],qty,r}
-}).sort((a,b)=>Math.abs(a.row[1]-target)-Math.abs(b.row[1]-target))
+choices=matchMeals()
 if(!choices.length){hint.innerText="Brak pasujących dań. Zmień wykluczenia lub dietę.";ideas.innerHTML="";moreIdeas.hidden=true;return}
 let fit=choices.filter(x=>x.row[1]<=remaining)
-hint.innerText=fit.length?'Porcje w granicach pozostałych '+remaining+' kcal. B – białko, T – tłuszcze, W – węglowodany.':'Brak pasującej porcji. Poniżej inspiracje przekraczające dzisiejszy cel.'
+const balance=macroTargets(dailyEnergy().goal).map((v,i)=>Math.max(0,round(v-totals(log)[i])))
+hint.innerText=fit.length?'Propozycje według pozostałych kalorii i makro · '+balance[0]+' kcal · '+macros(['',...balance])+'. Dopasowanie orientacyjne.':'Brak pasującej porcji. Poniżej inspiracje przekraczające dzisiejszy cel.'
 if(fit.length)choices=fit
 offset=next?(offset+Math.min(3,choices.length-1))%choices.length:0;choices.push(...choices.splice(0,offset));moreIdeas.hidden=choices.length<=3
 ideas.innerHTML=choices.slice(0,3).map(({row,qty,r},i)=>`<div class=box><h3>${row[0]}</h3><p><strong>${row[1]} kcal</strong> · ${macros(row)}</p><p>${qty.map(([j,g])=>products[j][0]+' '+g+' g').join(' · ')}</p><p>${r}</p><button class=on onclick="editLunch([choices[${i}].name,choices[${i}].qty,choices[${i}].r])">+ Dodaj obiad</button></div>`).join('')}
@@ -736,7 +752,7 @@ changeLabel.onclick=()=>{scanBox();barcodeForm.elements.code.value=code;labelFor
 f.onsubmit=e=>{e.preventDefault();let x=update();if(!modal.open||!x)return
 let rec=db.savedFoods.find(t=>code?t.code===code:t.row===row)
 if(!rec){rec={code,row};db.savedFoods.push(rec);products.push(row)}
-rec.pack={unit,size:+full.value};modal.close();add(x)}}
+rec.pack={unit,size:+full.value};modal.close();add(x,startSaved+db.savedFoods.indexOf(rec))}}
 db.dailyGoals??={}
 const colors=['#c2f957','#74c9ff','#ffbf69','#c09aff'],titles=['Kalorie','Białko','Tłuszcze','Węglowodany']
 let metric=0,period=7,endDate=today()
@@ -744,7 +760,7 @@ const dayKey=iso=>new Date(iso+'T12:00:00').toLocaleDateString('pl-PL')
 function shiftDate(iso,num){let d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+num);return d.toLocaleDateString('sv-SE')}
 const totals=rows=>[1,2,3,4].map(i=>round(rows.reduce((n,x)=>n+(x[i]||0),0)*10)/10)
 function rings(sum,goal,rows,date){
-let targets=[goal,...[.25/4,.3/9,.45/4].map(f=>Math.max(1,round(goal*f)))]
+let targets=macroTargets(goal)
 return `<div class=line><h3>Bilans dnia</h3><small>${date}</small></div><div class=energy><div class=dial style="--pct:${Math.min(100,100*sum[0]/goal)}%;--color:${colors[0]}"><b>${round(100*sum[0]/goal)}%</b></div><div><h2>${sum[0]} <small>/ ${goal} kcal</small></h2><strong>${goal>=sum[0]?'Pozostało':'Ponad cel'} · ${Math.abs(goal-sum[0])} kcal</strong></div></div><div class=macros>${sum.slice(1).map((x,i)=>`<div><div class=dial style="--pct:${Math.min(100,x*100/targets[i+1])}%;--color:${colors[i+1]}"><b>${round(x*100/targets[i+1])}%</b></div><div>${titles[i+1]}</div><small>${x} / ${targets[i+1]} g</small></div>`).join('')}</div><p><small>Cele orientacyjne · 25% białka, 30% tłuszczu, 45% węglowodanów.${rows.some(x=>x.length<5)?' Sumy pomijają brakujące makro.':''}</small></p>`}
 function refreshHistory(){historyBox.innerHTML=historyChart()}
 function historyChart(){
@@ -791,8 +807,9 @@ function exerciseSummary(w){
  let offset=0
  return w.items.map(({i,s,r})=>{
  const chunk=w.marks.slice(offset,offset+s),done=chunk.filter(x=>x===1).length
+ const actual=chunk.flatMap((done,k)=>done&&w.results?.[offset+k]?[resultText({...w.results[offset+k],i})]:[])
  offset+=s
- return `<div class="dailyItem ${done===s?'checked':''}"><img alt="" src="${i}-0.jpg"><div>${data[i][0]}<br><small>${s} × ${r} ${unit(i)}${chunk.includes(0)?' · pominięto '+chunk.filter(x=>x===0).length:''}</small></div><b>${done}/${s}</b></div>`
+ return `<div class="dailyItem ${done===s?'checked':''}"><img alt="" src="${i}-0.jpg"><div>${data[i][0]}<br><small>${s} × ${r} ${unit(i)}${chunk.includes(0)?' · pominięto '+chunk.filter(x=>x===0).length:''}</small>${actual.length?'<br><small>'+actual.join(' · ')+'</small>':''}</div><b>${done}/${s}</b></div>`
  }).join('')
 }
 function sessionInfo(index){
@@ -818,9 +835,18 @@ function updateStep(action,date,position){
      w.preparing=false
    }else if(action==='undo'){
      if(!position){w.preparing=true;syncWorkout(w);render();return}
-     w.marks.pop()
+     w.marks.pop();w.results?.pop();w.until=0
    }else{
      if(!['skip','done'].includes(action)||position>=stepsOf(w).length)return
+     let value=null
+     w.until=0
+     if(action==='done'){
+       const kg=document.getElementById('setKg'),reps=document.getElementById('setReps')
+       if(!kg?.reportValidity()||!reps?.reportValidity())return
+       value={kg:+kg.value,reps:+reps.value}
+       if(position+1<stepsOf(w).length&&(db.restSeconds??90))w.until=Date.now()+1000*(db.restSeconds??90)
+     }
+     ;(w.results??=[])[position]=value
      w.marks.push(action==='done'?1:0)
    }
  }
@@ -850,11 +876,11 @@ function todayPage(){
    card=`<small>PRZED PIERWSZĄ SERIĄ</small><h2>Rozgrzewka · 5–10 min</h2><p>Zacznij od lekkiego ruchu, potem rozruszaj stawy, które dziś będą pracować. Przed ciężkimi seriami wykonaj lżejsze serie wprowadzające.</p><p>Na początek · <strong>${data[w.items[0].i][0]}</strong></p>${button('warm','Rozgrzewka zrobiona ✓','on primary')}${button('cancel','Wróć do planu dnia')}`
  }else if(current){
    const {i,s,r}=w.items[current.j],next=steps[pos+1]
-   card=`<small>ĆWICZENIE ${current.j+1} Z ${w.items.length} · ROZGRZEWKA ✓</small><h2>${data[i][0]}</h2><div class="steps"><img alt="Początek" src="${i}-0.jpg"><img alt="Ruch" src="${i}-1.jpg"></div><div class="line prescription"><h3>Seria ${current.k} z ${s}</h3><strong>${r} ${unit(i)}</strong></div>${button('done','Seria '+current.k+' zrobiona ✓','on primary')}<div class="line dailyActions">${button('undo',pos?'Cofnij krok':'Cofnij rozgrzewkę')}${button('skip','Pomiń serię')}</div><p>${next?'Dalej · '+(next.j===current.j?'seria '+next.k:data[w.items[next.j].i][0]):'Ostatnia seria treningu'}</p><details class=how><summary>Jak wykonać ćwiczenie?</summary><p>${data[i][3]}</p>${coach(i)}</details>`
+   card=`<small>ĆWICZENIE ${current.j+1} Z ${w.items.length} · ROZGRZEWKA ✓</small><h2>${data[i][0]}</h2><div class="steps"><img alt="Początek" src="${i}-0.jpg"><img alt="Ruch" src="${i}-1.jpg"></div><div class="line prescription"><h3>Seria ${current.k} z ${s}</h3><strong>${r} ${unit(i)}</strong></div>${setPanel(w,current)}${button('done','Seria '+current.k+' zrobiona ✓','on primary')}<div class="line dailyActions">${button('undo',pos?'Cofnij krok':'Cofnij rozgrzewkę')}${button('skip','Pomiń serię')}</div><p>${next?'Dalej · '+(next.j===current.j?'seria '+next.k:data[w.items[next.j].i][0]):'Ostatnia seria treningu'}</p><details class=how><summary>Jak wykonać ćwiczenie?</summary><p>${data[i][3]}</p>${coach(i)}</details>`
  }else{
-   card=`<h2>${n===steps.length?'Trening ukończony!':'Koniec treningu'}</h2><p>Wykonane serie · ${n} z ${steps.length}. ${n?'Zapisano w postępach.':'Bez wykonanych serii nie dodano treningu do postępów.'}</p><button class="on primary" onclick="go(4)">Zobacz postępy</button><button onclick="burnEditor()">Dodaj spalone kcal</button>${button('undo','Cofnij ostatni krok')}`
+   card=`<h2>${n===steps.length?'Trening ukończony!':'Koniec treningu'}</h2><p>Wykonane serie · ${n} z ${steps.length}. ${n?'Zapisano w postępach.':'Bez wykonanych serii nie dodano treningu do postępów.'}</p>${endSummary(w)}<button class="on primary" onclick="go(4)">Zobacz postępy</button><button onclick="burnEditor()">Dodaj spalone kcal</button>${button('undo','Cofnij ostatni krok')}`
  }
- app.innerHTML=heading+`<div class="split guided"><section class="box stepCard"><div class=line><b>Wykonane serie</b><strong>${n} / ${steps.length}</strong></div><progress max="${steps.length}" value="${n}"></progress>${card}</section><section class="box"><h3>Kolejność ćwiczeń</h3><p>${active?'Każda zaliczona seria zapisuje się na tym urządzeniu.':'Możesz też zapisać cały trening ręcznie w zakładce Mój plan.'}</p>${exerciseSummary(w)}</section></div>`+run
+ app.innerHTML=heading+`<div class="split guided"><section class="box stepCard"><div class=line><b>Wykonane serie</b><strong>${n} / ${steps.length}</strong></div><progress max="${steps.length}" value="${n}"></progress>${card}</section><section class="box"><details class=orderList ${active||window.innerWidth>850?'open':''}><summary>Kolejność ćwiczeń · ${w.items.length}</summary><p>${active?'Każda zaliczona seria zapisuje się na tym urządzeniu.':'Możesz też zapisać cały trening ręcznie w zakładce Mój plan.'}</p>${exerciseSummary(w)}</details></section></div>`+run
 }
 function dailySummary(date,d){
  const w=workoutFor(date)||snapshot(date,d)
@@ -899,7 +925,7 @@ function checkDay(){
    if(today()!==date){checkDay();return}
    db.weights[date]=+e.target.elements.kg.value
    save();modal.close()
-   if(page===4||db.flexKcal)render()
+   if(page===4||page===5||db.flexKcal)render()
    msg('Waga zapisana w Postępach')
  }
 }
@@ -1249,4 +1275,185 @@ window.addEventListener('storage',event=>{
 })
 window.addEventListener('pageshow',()=>{if(newerTab)location.reload()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&newerTab)location.reload()},true)
+
+// Wyniki mają te same indeksy co marks. Stare sesje nie mają pomiarów.
+function lifts(w){
+ if(!w?.guided)return []
+ return stepsOf(w).flatMap(({j,k},p)=>w.marks[p]===1&&w.results?.[p]?[{...w.results[p],i:w.items[j].i,k,date:w.date}]:[])
+}
+function liftHistory(i){
+ return db.sessions.flatMap(x=>lifts(x[2])).filter(x=>x.i===i).sort((a,b)=>a.date.localeCompare(b.date))
+}
+function resultText(x){
+ return (x.kg?x.kg+' kg × ':'')+x.reps+' '+unit(x.i)
+}
+function setPanel(w,{j,k}){
+ const {i,r,s}=w.items[j],past=liftHistory(i).filter(x=>x.date<w.date)
+ const last=past.filter(x=>x.date===past.at(-1).date),prev=last.find(x=>x.k===k)||last.at(-1)
+ const prior=lifts(w).filter(x=>x.i===i).at(-1)
+ const ready=last.length>=s&&prev?.kg&&last.every(x=>x.reps>=r&&x.kg===prev.kg)&&i!==22
+ return `<div class=fitPanel>
+ ${prev?'<small>Ostatnio · '+shortDay(prev.date)+' · seria '+prev.k+'</small><strong>'+resultText(prev)+'</strong>':''}
+ ${ready?'<small>Cel osiągnięty we wszystkich seriach. Jeśli technika jest stabilna i masz zapas, rozważ ok. '+(round(prev.kg*1.025*10)/10)+' kg (+2,5%).</small>':''}
+ <div class=fitPair><label>Ciężar (kg)<input id=setKg type=number min=0 step=any max=1500 inputmode=decimal placeholder="0" value="${prior?.kg??prev?.kg??''}"></label>
+ <label>${i===22?'Sekundy':'Powtórzenia'}<input id=setReps type=number min=1 max=9999 required inputmode=numeric value="${r}"></label></div>
+ <small>Wpisz łączny ciężar zewnętrzny. Bez obciążenia zostaw puste.</small>
+ <div class=fitRow><b id=restClock aria-live=off></b><select aria-label="Długość przerwy" onchange="setBreak(+this.value)">${[0,30,60,90,120,180].map(n=>`<option value="${n}" ${n===(db.restSeconds??90)?'selected':''}>${n?'Przerwa · '+n+' s':'Bez przerwy'}</option>`).join('')}</select><button id=restSkip onclick="stopBreak()" hidden>Pomiń</button></div></div>`
+}
+function setBreak(n){
+ db.restSeconds=n
+ const w=workoutFor()
+ if(w?.until>Date.now())w.until=Date.now()+1000*n
+ save();tickBreak()
+}
+function stopBreak(){workoutFor().until=0;save();tickBreak()}
+let restTimeout
+function tickBreak(){
+ clearTimeout(restTimeout)
+ const clock=document.getElementById('restClock')
+ if(!clock)return
+ const until=workoutFor()?.until,seconds=Math.ceil((until-Date.now())/1000)
+ if(seconds>0)restTimeout=setTimeout(tickBreak,500)
+ clock.textContent=seconds>0?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):until?'Koniec przerwy':''
+ document.getElementById('restSkip').hidden=!(seconds>0)
+}
+
+function endSummary(w){
+ const rows=lifts(w)
+ if(!rows.length)return ''
+ const volume=rows.reduce((n,x)=>n+(x.i===22?0:x.reps*x.kg),0)
+ const records=[...new Set(rows.map(x=>x.i))].filter(i=>{
+  const old=liftHistory(i).filter(x=>x.date<w.date)
+  const metric=x=>x.kg||0
+  return old.length&&Math.max(...rows.filter(x=>x.i===i).map(metric))>Math.max(...old.map(metric))
+ })
+ return `<div class=fitPanel><b>${new Set(rows.map(x=>x.i)).size} ćw. · ${rows.reduce((n,x)=>n+(x.i===22?0:x.reps),0)} powt.</b><span>Objętość z obciążeniem · ${+volume.toFixed(2)} kg</span>${records.map(i=>'<strong>Rekord ciężaru · '+data[i][0]+'</strong>').join('')}</div>`
+}
+let strengthId=-1,weekOffset=0
+function strength(){
+ const ids=[...new Set(db.sessions.flatMap(x=>lifts(x[2])).map(x=>x.i))]
+ if(!ids.length)return '<h3>Siła i rekordy</h3><p>Zalicz serię w zakładce Dzisiaj, aby rozpocząć wykres.</p>'
+ if(!ids.includes(strengthId))strengthId=ids[0]
+ const all=liftHistory(strengthId),weighted=all.some(x=>x.kg>0)
+ const metric=x=>weighted?x.kg:x.reps,label=weighted?'kg':unit(strengthId)
+ const grouped=new Map()
+ for(const x of all){
+  if(!grouped.has(x.date))grouped.set(x.date,[])
+  grouped.get(x.date).push(x)
+ }
+ const dates=[...grouped.keys()],byDay=[...grouped.values()]
+ const record=Math.max(...all.map(metric))
+ const start=progressData().start
+ const values=byDay.filter(xs=>xs[0].date>=start).map(xs=>[xs[0].date,Math.max(...xs.map(metric))])
+ const max=Math.max(1,...values.map(x=>x[1]))
+ return `<div class=fitRow><h3>Siła i rekordy</h3><strong>Rekord · ${record} ${label}</strong></div>
+ <select aria-label="Wykres ćwiczenia" onchange="strengthId=+this.value;this.parentElement.innerHTML=strength()">${ids.map(i=>`<option value=${i} ${i===strengthId?'selected':''}>${data[i][0]}</option>`).join('')}</select>
+ <small>Najlepszy wynik dnia · ${weighted?'największy ciężar':'najdłuższa seria'} · rekord z całej historii</small>
+ ${values.length?`<div class=liftChart dir=rtl>${values.reverse().map(([d,v])=>`<div title="${dayKey(d)}"><b>${v}</b><i style="height:${Math.max(2,100*v/max)}px"></i><small>${shortDay(d)}</small></div>`).join('')}</div>`:'<p>Brak serii w tym okresie.</p>'}
+ <details><summary>Historia serii · ${dates.length} ${dates.length===1?"dzień":"dni"}</summary>${byDay.reverse().map(xs=>'<p>'+dayKey(xs[0].date)+'<br>'+xs.map(resultText).join(' · ')+'</p>').join('')}</details>`
+}
+function weekly(){
+ const start=shiftDate(today(),-weekday()+weekOffset*7),end=shiftDate(start,6)
+ const within=([d])=>d>=start&&d<=end
+ const sessions=db.sessions.filter(within),runs=db.runs.filter(within)
+ const meals=Array.from({length:7},(_,i)=>db.food[dayKey(shiftDate(start,i))]).filter(x=>x?.length)
+ const sum=xs=>xs.reduce((a,x)=>a+x[1],0)
+ const metrics=[['Treningi siłowe',sessions.length],['Serie',sum(sessions)],['Bieganie',sum(runs)+' min'],['Aktywne kcal',burnSum(db.burn.filter(x=>within([x.date])))]]
+ const avg=totals(meals.flat()).map(n=>round(n/(meals.length||1)))
+ return `<h3>Raport tygodniowy</h3><div class=fitRow><button aria-label="Poprzedni tydzień" onclick="weekOffset--;this.closest('section').innerHTML=weekly()">←</button><b>${shortDay(start)} – ${dayKey(end)}</b><button aria-label="Następny tydzień" ${weekOffset?'':'disabled'} onclick="weekOffset++;this.closest('section').innerHTML=weekly()">→</button></div>
+ <div class=fitPair>${metrics.map(([k,v])=>'<div class=fitPanel><small>'+k+'</small><strong>'+v+'</strong></div>').join('')}</div>
+ <small>${meals.length?'Średnio z dni z wpisami ('+meals.length+'/7) · '+avg[0]+' kcal · '+macros(['',...avg]):'Brak wpisów żywieniowych w tym tygodniu.'}</small>`
+}
+function dashboard(){
+ const rows=db.food[dayKey(today())]||[],sum=totals(rows),goal=dailyEnergy().goal
+ const weights=Object.keys(db.weights).filter(d=>d<=today()).sort(),last=weights.at(-1)
+ const diff=db.weights[last]-db.weights[weights.at(-2)]
+ const muscles={}
+ for(const [date,,w] of db.sessions)if(w?.guided)stepsOf(w).forEach(({j},p)=>{
+  if(w.marks[p]!==1)return
+  const i=w.items[j].i,key=group(i)===5?tagsFor(i)[0]:groups[group(i)]
+  muscles[key]=Math.min(muscles[key]??Infinity,dayNum(today())-dayNum(date))
+ })
+ return `<div class="fitGrid homeFit"><section class="box fitStack"><div class=fitRow><h3>Bilans dnia</h3><strong>${round(Math.abs(goal-sum[0]))} kcal ${sum[0]>goal?'ponad cel':'do celu'}</strong></div>
+ ${macroTargets(goal).map((v,i)=>`<div class=fitMeter><small>${titles[i]}</small><progress style="accent-color:${colors[i]}" max="${v}" value="${sum[i]}"></progress><b>${round(sum[i])} / ${v}${i?' g':''}</b></div>`).join('')}
+ <div class=fitRow><button class=on onclick="go(2);document.getElementById('lookup').scrollIntoView({block:'center'})">+ Posiłek</button><button onclick="scanBox(true)">${icon('scan-line')} Skanuj</button></div></section>
+ <section class="box fitStack"><div class=fitRow><h3>Masa ciała</h3><button onclick="weightEditor()">+ Pomiar</button></div>
+ <strong>${last?kgText(+db.weights[last])+' · '+shortDay(last):'Brak pomiaru'}</strong><small>${weights.length>1?(diff>0?'+':'')+kgText(diff)+' od '+shortDay(weights.at(-2)):'Dwa pomiary pokażą zmianę wagi.'}</small>
+ <details open><summary>Regeneracja partii</summary><small>Ostatnia seria na daną partię. Kolor wyróżnia dziś i wczoraj. Oceń gotowość po samopoczuciu.</small>
+ <div class=fitRow>${Object.entries(muscles).map(([m,n])=>'<span class='+(n<2?'recentMuscle':'olderMuscle')+'>'+m+' · '+(n===0?'dziś':n===1?'wczoraj':n+' dni temu')+'</span>').join('')||'<small>Brak serii z planu.</small>'}</div></details></section></div>`
+}
+function macroTargets(goal){return [goal,...[.25/4,.3/9,.45/4].map(f=>Math.max(1,round(goal*f)))]}
+
+db.starFoods??=[]
+db.myMeals??=[]
+db.basket??={}
+db.water??={}
+function foodTools(){
+ const ml=db.water[today()]||0
+ return `<div class="fitGrid foodTools"><section class="box fitStack"><h3>Moja kuchnia</h3><div class=fitRow>
+ <button onclick="myKitchen()">Moje przepisy · ${db.myMeals.length}</button>
+ <button onclick="copyMenu()">Kopiuj posiłki</button>
+ <button onclick="shopping()">Zakupy · ${Object.values(db.basket).filter(x=>!x.done).length}</button></div></section>
+ <section class="box fitStack"><div class=fitRow><h3>Woda</h3><strong>${ml} ml</strong></div>
+ <div class=fitRow>${[-250,250,500].map(v=>`<button ${!ml&&v<0?'disabled':''} onclick="db.water[today()]=Math.max(0,(db.water[today()]||0)+(${v}));save();render()">${v>0?'+':''}${v} ml</button>`).join('')}</div></section></div>`
+}
+function foodShelf(){
+ const recent=[...(db.recentFoods||[])]
+ if(recent.length<6){
+  const names=new Map(products.map(([name],i)=>[name,i]))
+  for(const x of Object.values(db.food).flat().reverse()){
+   const i=names.get(x[0].replace(/ [0-9.,]+ (g|ml)$/,''))
+   if(i!==undefined&&!recent.includes(i))recent.push(i)
+   if(recent.length===6)break
+  }
+ }
+ const chips=ids=>ids.map(i=>`<button type=button onclick="findProduct('');lookup.querySelector('input').value='';prod.value=${i};measure();lookup.elements.grams.focus();lookup.elements.grams.select()">${esc(products[i][0])}</button>`).join('')
+ return `<details ${db.starFoods.length?'open':''}><summary>Ulubione produkty · ${db.starFoods.length}</summary><div class=fitRow>${chips(db.starFoods)||'<small>Wybierz produkt i kliknij gwiazdkę.</small>'}</div></details>
+ ${recent.length?'<details open><summary>Ostatnio używane</summary><div class=fitRow>'+chips(recent)+'</div></details>':''}`
+}
+function toggleProduct(){
+ const i=+prod.value
+ db.starFoods=db.starFoods.includes(i)?db.starFoods.filter(x=>x!==i):[i,...db.starFoods]
+ save();document.getElementById('foodShelf').innerHTML=foodShelf();measure()
+}
+function copyMenu(){
+ const dates=Object.keys(db.food).filter(k=>k!==dayKey(today())&&db.food[k].length).sort((a,b)=>b.split('.').reverse().join('').localeCompare(a.split('.').reverse().join('')))
+ if(!dates.length)return popup('Kopiuj posiłki','<p>Brak posiłków z poprzednich dni.</p>')
+ popup('Kopiuj posiłki',`<form id=copyForm class=fitStack><select aria-label="Dzień">${dates.map((d,i)=>'<option value='+i+'>'+esc(d)+'</option>').join('')}</select><div id=copyRows></div><button class=on>Dodaj zaznaczone na dziś</button></form>`)
+ const form=document.getElementById('copyForm'),select=form.querySelector('select'),rows=()=>db.food[dates[select.value]]
+ select.onchange=()=>form.querySelector('div').innerHTML=rows().map((x,i)=>`<label class=fitCheck><input type=checkbox value=${i}><span>${esc(x[0])} · ${x[1]} kcal</span></label>`).join('')
+ select.onchange()
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const chosen=[...form.querySelectorAll('input:checked')].map(c=>rows()[c.value])
+  if(!chosen.length)return msg('Zaznacz posiłek')
+  snapshotEnergy();(db.food[dayKey(today())]??=[]).push(...chosen);save();modal.close();render();msg('Dodano posiłki')
+ }
+}
+function myKitchen(){
+ popup('Moje przepisy',`<div class=fitStack><button class=on onclick="editLunch(['',[],'Dodaj produkty i ustaw gramaturę.'])">+ Nowy przepis</button>
+ ${db.myMeals.map(([n,items,,count],i)=>`<div class=fitRow><button onclick="editLunch(db.myMeals[${i}],${i})">${esc(n)} · ${round(nutrients(items)[0]/count)} kcal/porcję</button><button onclick="if(confirm('Usunąć przepis?')){db.myMeals.splice(${i},1);save();render();myKitchen()}">Usuń</button></div>`).join('')}</div>`)
+}
+function shopping(){
+ popup('Lista zakupów',`<p>Łączne ilości ze wszystkich dodanych przepisów.</p>${Object.entries(db.basket).map(([i,x])=>`<label class=fitCheck><input type=checkbox ${x.done?'checked':''} onchange="db.basket[${i}].done=this.checked;save();render()"><span>${esc(products[i][0])} · ${+x.g.toFixed(2)} ${foodUnit(i)}</span></label>`).join('')||'<p>Otwórz przepis i dodaj składniki do zakupów.</p>'}
+ <button onclick="for(let i in db.basket)if(db.basket[i].done)delete db.basket[i];save();render();shopping()">Usuń kupione</button>`)
+}
+function matchMeals(){
+ const targets=macroTargets(dailyEnergy().goal),used=totals(log)
+ const left=targets.map((v,i)=>Math.max(0,v-used[i]))
+ const cap=Math.max(0,Math.min(remaining,Math.max(650,remaining/3)))
+ return recipes.filter(eligibleMeal).map(([name,items,r])=>{
+  const factor=Math.min(1.75,Math.max(.75,cap/nutrients(items)[0]))
+  return [1,.9,.75,.6].map(scale=>{
+   const qty=items.map(([i,g])=>[i,Math.max(1,Math.floor(g*Math.max(.5,factor*scale)))])
+   const vals=nutrients(qty)
+   const score=vals.reduce((s,v,i)=>{
+    const ideal=left[i]*cap/Math.max(1,remaining)
+    return s+(i?1:3)*Math.abs(v-ideal)/Math.max(1,ideal,targets[i]*.05)+5*Math.max(0,v-left[i])/targets[i]
+   },0)
+   return {name,row:[name,...vals],qty,r,score}
+  }).sort((a,b)=>a.score-b.score)[0]
+ }).sort((a,b)=>a.score-b.score)
+}
+
 if(db.setupPending)configure();else enterApp()
