@@ -581,3 +581,7 @@ dialog .fitCheck input{width:21px;height:21px;min-height:0;flex:none;accent-colo
 .orderList summary{font-size:17px}
 .liftChart>div{direction:ltr}
 .fitRow #restClock:empty{display:none}
+#energyPrefs label{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;color:#dfe2e4;background:none;border:0;padding:0}
+#energyPrefs select{min-height:46px;background:#121314;border:1px solid var(--b);padding:10px;border-radius:12px}
+#energyPrefs .fitPanel{margin:0;gap:8px;line-height:1.45}
+#energyPrefs button{white-space:normal;height:auto;min-height:46px;margin:0}

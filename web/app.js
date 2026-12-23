@@ -311,7 +311,7 @@ let p=db.person||{}
 popup('Zapotrzebowanie',`<p>Szacunek dla zdrowych dorosłych według wzoru Mifflina–St Jeora. Nie stosuj w ciąży ani podczas karmienia.</p><form class=fields id=calc>
 ${selectBox('sex','Płeć do wzoru',['Kobieta','Mężczyzna'],p.sex)}
 ${field('age','Wiek',p.age,18,100)}
-${field('kg','Waga (kg)',p.kg,35,300,.1)}
+${field('kg','Waga (kg)',weightAt(today())||p.kg,35,300,.1)}
 ${field('cm','Wzrost (cm)',p.cm,130,230)}
 ${selectBox('act','Aktywność',activityLevels.map(x=>x[0]),p.act??1)}
 ${selectBox('target','Cel',['Utrzymanie','Redukcja −10%','Masa +7%'],p.target)}
@@ -320,8 +320,8 @@ bindActivity(calc)
 calc.oninput=()=>estimate.innerHTML=''
 calc.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(e.target)),{goal}=energyEstimate(p)
 if(goal<1400||(+p.target===1&&p.kg/(p.cm/100)**2<18.5)){estimate.innerText='Dla tych danych skonsultuj cel z dietetykiem.';return}
-estimate.innerHTML=`${energySteps(p)}<h3>Twój cel · ${goal} kcal</h3><p>To punkt wyjścia. Obserwuj samopoczucie i trend wagi.</p><button id=applyGoal class=on>Zastosuj cel</button>`
-applyGoal.onclick=()=>{resetSmart();db.goal=goal;db.person=p;snapshotEnergy();save();modal.close();render()}}}
+estimate.innerHTML=`${energySteps(p)}<h3>Twój cel · ${goal} kcal</h3><p>Zapiszemy dzisiejszą wagę i stały cel. Tryb dynamiczny włączysz w sekcji Energia z treningów.</p><button id=applyGoal class=on>Zastosuj stały cel</button>`
+applyGoal.onclick=()=>{resetSmart();db.flexKcal=false;db.goal=goal;db.person=p;db.weights[today()]=+p.kg;snapshotEnergy();save();modal.close();render()}}}
 function food(){
 let date=new Date().toLocaleDateString('pl-PL');log=db.food[date]??=[]
 let sums=[1,2,3,4].map(j=>round(log.reduce((s,x)=>s+(x[j]||0),0)*10)/10)
@@ -759,9 +759,9 @@ let metric=0,period=7,endDate=today()
 const dayKey=iso=>new Date(iso+'T12:00:00').toLocaleDateString('pl-PL')
 function shiftDate(iso,num){let d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+num);return d.toLocaleDateString('sv-SE')}
 const totals=rows=>[1,2,3,4].map(i=>round(rows.reduce((n,x)=>n+(x[i]||0),0)*10)/10)
-function rings(sum,goal,rows,date){
-let targets=macroTargets(goal)
-return `<div class=line><h3>Bilans dnia</h3><small>${date}</small></div><div class=energy><div class=dial style="--pct:${Math.min(100,100*sum[0]/goal)}%;--color:${colors[0]}"><b>${round(100*sum[0]/goal)}%</b></div><div><h2>${sum[0]} <small>/ ${goal} kcal</small></h2><strong>${goal>=sum[0]?'Pozostało':'Ponad cel'} · ${Math.abs(goal-sum[0])} kcal</strong></div></div><div class=macros>${sum.slice(1).map((x,i)=>`<div><div class=dial style="--pct:${Math.min(100,x*100/targets[i+1])}%;--color:${colors[i+1]}"><b>${round(x*100/targets[i+1])}%</b></div><div>${titles[i+1]}</div><small>${x} / ${targets[i+1]} g</small></div>`).join('')}</div><p><small>Cele orientacyjne · 25% białka, 30% tłuszczu, 45% węglowodanów.${rows.some(x=>x.length<5)?' Sumy pomijają brakujące makro.':''}</small></p>`}
+function rings(sum,goal,rows,date,iso=today()){
+let kg=weightAt(iso),targets=macroTargets(goal,kg)
+return `<div class=line><h3>Bilans dnia</h3><small>${date}</small></div><div class=energy><div class=dial style="--pct:${Math.min(100,100*sum[0]/goal)}%;--color:${colors[0]}"><b>${round(100*sum[0]/goal)}%</b></div><div><h2>${sum[0]} <small>/ ${goal} kcal</small></h2><strong>${goal>=sum[0]?'Pozostało':'Ponad cel'} · ${Math.abs(goal-sum[0])} kcal</strong></div></div><div class=macros>${sum.slice(1).map((x,i)=>`<div><div class=dial style="--pct:${Math.min(100,x*100/targets[i+1])}%;--color:${colors[i+1]}"><b>${round(x*100/targets[i+1])}%</b></div><div>${titles[i+1]}</div><small>${x} / ${targets[i+1]} g</small></div>`).join('')}</div><p><small>${macroNote(goal,kg)}${rows.some(x=>x.length<5)?' Sumy pomijają brakujące makro.':''}</small></p>`}
 function refreshHistory(){historyBox.innerHTML=historyChart()}
 function historyChart(){
 let entries=Array.from({length:period},(_,i)=>{
@@ -778,7 +778,7 @@ return `<div class=line><h3>Historia</h3><div class=row>${[7,30].map(n=>`<button
 <div class="line actions"><small>Wybierz dzień, aby zobaczyć posiłki.</small><input type=date aria-label="Dzień w historii" max="${today()}" value="${endDate}" onchange="if(this.value&&this.validity.valid){endDate=this.value;refreshHistory();dayReport(endDate)}"></div>`}
 function dayReport(iso){
 let date=dayKey(iso),rows=db.food[date]||[],goal=iso===today()?dailyEnergy().goal:db.dailyGoals[iso]||db.goal
-popup('Dziennik · '+date,burnHistory(iso,iso)+(rows.length?rings(totals(rows),goal,rows,date)+(!db.dailyGoals[iso]?'<small>Porównanie z aktualnym celem.</small>':'')+rows.map(x=>`<div class=entry>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div>`).join(''):'<p>Brak zapisanych posiłków w tym dniu.</p>'))}
+popup('Dziennik · '+date,burnHistory(iso,iso)+(rows.length?rings(totals(rows),goal,rows,date,iso)+(!db.dailyGoals[iso]?'<small>Porównanie z aktualnym celem.</small>':'')+rows.map(x=>`<div class=entry>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div>`).join(''):'<p>Brak zapisanych posiłków w tym dniu.</p>'))}
 const weekday=()=> (new Date().getDay()+6)%7
 const guidedRow=date=>db.sessions.findIndex(x=>x[0]===date&&x[2]?.guided)
 function workoutFor(date=today()){
@@ -976,10 +976,10 @@ function configure(){
  <div class=wide>${option('diet','Pomysły na obiady',['Wszystkie','Wegetariańskie'])}</div>
  <label class=wide>Co pomijać w przepisach? (opcjonalnie)<input name=exclude type=text placeholder="np. ryby, cebula"></label>`
  }else{
- let c=goal()
- body=`<div class=wide>${agenda()}<div class=cue><strong>${c} kcal dziennie</strong>${p.method==='auto'?energySteps(p):''}<p>Białko ${round(c*.25/4)} g · tłuszcze ${round(c*.3/9)} g · węglowodany ${round(c*.45/4)} g</p></div>
+ let c=p.method==='keep'?dailyEnergy().goal:goal()
+ body=`<div class=wide>${agenda()}<div class=cue><strong>${c} kcal dziennie</strong>${p.method==='auto'?energySteps(p):''}<p>${macroText(c,p.method==='auto'?+p.kg:weightAt(today()))}</p></div>
  <p>${p.diet==='1'?'Obiady wegetariańskie':'Wszystkie obiady'} · ${p.avoid.trim()?'Pomiń: '+esc(p.avoid):'Bez wykluczeń'}</p>
- <small>${p.method==='auto'?'Zapiszemy też dzisiejszy pomiar wagi. ':''}${!fresh&&p.mode!=='keep'?'Nowy plan zastąpi wybrany harmonogram. Rozpoczęty trening zachowa swoją kolejność. ':''}Ustawienia zmienisz w zakładce Dzisiaj.</small></div>`
+ <small>${p.method==='auto'?'Zapiszemy stały cel i dzisiejszy pomiar wagi. Tryb dynamiczny włączysz w Energii z treningów. ':''}${!fresh&&p.mode!=='keep'?'Nowy plan zastąpi wybrany harmonogram. Rozpoczęty trening zachowa swoją kolejność. ':''}Ustawienia zmienisz w zakładce Dzisiaj.</small></div>`
  }
  modal.innerHTML=`<div class=onboarding>${title()}<form id=welcomeForm class=fields>${body}
  <strong role=alert id=setupError class=wide></strong><div class="wide welcomeBtns">${step?'<button type=button id=backStep>Wstecz</button>':''}<button class=on type=submit>${step===3?'Zapisz i przejdź dalej':'Dalej'}</button></div></form><button class=leave id=leaveSetup>${fresh?'Pomiń i użyj gotowego planu':'Anuluj zmiany'}</button></div>`
@@ -1032,7 +1032,8 @@ function configure(){
  const {age,sex,cm,kg,act,target}=p
  db.person={age,sex,cm,kg,act,target};db.weights[today()]=+kg
  }
- if(p.method!=="keep")resetSmart();if(p.method==="manual")db.flexKcal=false;db.goal=goal();snapshotEnergy()
+ if(p.method!=="keep"){resetSmart();db.flexKcal=false;db.goal=goal()}
+ snapshotEnergy()
  db.avoid=p.avoid.split(',').map(x=>x.trim()).filter(Boolean)
  db.veggie=veggie=p.diet==='1'
  if(fresh)localStorage.formaCheckDate=today()
@@ -1068,13 +1069,20 @@ function weightAt(date){
 }
 function burnSum(rows){return rows.reduce((a,x)=>a+x.kcal,0)}
 function burns(date){return db.burn.filter(x=>x.date===date)}
+function creditedGoal({base,share=100,target,offset=0},extra){
+ const credit=round(extra*share/100)
+ return {credit,goal:round((base+credit)*[1,.9,1.07][target])+offset}
+}
+function dynamicEstimate(p,kg,extra,{factor=1.2,share=100}={},offset=0){
+ const base=round(energyEstimate({...p,kg}).base*factor)
+ const {credit,goal}=creditedGoal({base,share,target:p.target,offset},extra)
+ if(!Number.isFinite(goal)||goal<1400||p.age<18||(+p.target===1&&kg/(p.cm/100)**2<18.5))return {goal:db.goal,extra}
+ return {goal,base,extra,credit,share,offset}
+}
 function dailyEnergy(date=today()){
  const p=db.person,kg=weightAt(date),extra=burnSum(burns(date))
  if(!p||!db.flexKcal||!kg)return {goal:db.goal,extra}
- const estimate=energyEstimate({...p,kg,act:0}),base=estimate.maintenance
- const goal=round((base+extra)*[1,.9,1.07][p.target])+(db.smartOffset||0)
- if(goal<1400||(+p.target===1&&kg/(p.cm/100)**2<18.5))return {goal:db.goal,extra}
- return {goal,base,extra}
+ return dynamicEstimate(p,kg,extra,db.energyPrefs,db.smartOffset||0)
 }
 function toggleBurn(on){
  if(on!==!!db.flexKcal)resetSmart()
@@ -1082,18 +1090,50 @@ function toggleBurn(on){
  save();render()
 }
 function burnPanel(){
- const {base,extra,goal}=dailyEnergy()
+ const {base,extra,goal,credit,share}=dailyEnergy()
  const rows=burns(today())
  return `<section class="box burnBox"><div class="line actions"><h3>Energia z treningów</h3><button class=on onclick="burnEditor()">+ Dodaj kcal</button></div>
  <div class=burnNumbers><div><small>Spalone dziś</small><b>${extra} kcal</b></div><div><small>Cel żywieniowy</small><b>${goal} kcal</b></div></div>
  ${rows.length?`<div class=burnToday>${rows.map(x=>`<button onclick="burnEditor({index:${db.burn.indexOf(x)}})"><span>${sports[x.sport]}${x.min?' · '+x.min+' min':''}</span><b>${x.kcal} kcal ✎</b></button>`).join('')}</div>`:''}
- <small>${base?'Baza '+base+' + treningi '+extra+' kcal · '+['utrzymanie','redukcja −10%','masa +7%'][db.person.target]+(db.smartOffset?' · korekta '+db.smartOffset+' kcal':''):'Stały cel. Treningi nie zwiększają limitu.'}</small>
+ <small>${base?'Baza '+base+' + treningi '+credit+' kcal ('+share+'%) · '+['utrzymanie','redukcja −10%','masa (początkowo +7%)'][db.person.target]+(db.smartOffset?' · korekta '+db.smartOffset+' kcal':''):db.flexKcal?'Tryb dynamiczny wstrzymany. Sprawdź profil i ustawienia.':'Stały cel. Treningi nie zwiększają limitu.'}</small>
  <button onclick="burnSettings()">${base?'Cel dynamiczny':'Ustaw cel dynamiczny'}</button>${smartCard()}</section>`
 }
 function burnSettings(){
- popup('Cel kalorii',`${smartCard()}<p>Stały cel może już obejmować treningi. W trybie dynamicznym używamy bazy dla pracy siedzącej (spoczynek × 1,2), dodajemy wpisane aktywne kcal z treningów i stosujemy korektę na redukcję lub masę.</p>
- ${db.person?`<p>Waga do obliczeń · ${weightAt(today())} kg. Jeśli wynik spadnie poniżej 1400 kcal lub przy redukcji BMI spadnie poniżej 18,5, pozostanie stały cel.</p><button class=on onclick="modal.close();toggleBurn(true)">Włącz cel dynamiczny</button>`:'<button class=on onclick="calculator()">Najpierw oblicz cel z profilu</button>'}
- <button onclick="modal.close();toggleBurn(false)">Stały · ${db.goal} kcal</button>`)
+ const p=db.person
+ if(!p)return popup('Cel kalorii','<p>Do celu dynamicznego potrzebujesz profilu z wagą, wzrostem i wiekiem.</p><button class=on onclick="calculator()">Oblicz cel z profilu</button>')
+ const kg=weightAt(today()),extra=burnSum(burns(today()))
+ const settings=db.energyPrefs||{factor:1.2,share:db.flexKcal?100:75}
+ popup('Cel kalorii',`<form id=energyPrefs class=fitStack>
+ <small>${kg} kg · ${['Utrzymanie','Redukcja −10%','Masa +7%'][p.target]} · wzór Mifflina–St Jeora</small>
+ <label>Ruch poza treningami<select name=factor>
+ ${[[1.2,'Głównie siedzę'],[1.35,'Sporo chodzę lub stoję'],[1.5,'Pracuję fizycznie']].map(([n,t])=>`<option value="${n}" ${settings.factor===n?'selected':''}>${t} · ×${n.toLocaleString('pl-PL')}</option>`).join('')}</select></label>
+ <small>Wybierz typowy dzień bez siłowni i biegania. Ruch z pracy uwzględnij tylko tutaj.</small>
+ <label>Ile aktywnych kcal doliczać?<select name=share>${[0,25,50,75,100].map(n=>`<option value="${n}" ${settings.share===n?'selected':''}>${n}%</option>`).join('')}</select></label>
+ <small>To ustawienie szacunkowe. Przy 75% z 400 kcal doliczymy 300 przed korektą na masę lub redukcję. Wpisuj wyłącznie aktywne kcal z treningu.</small>
+ <div id=energyPreview class=fitPanel aria-live=polite></div>
+ <button class=on>${db.flexKcal?'Zapisz cel dynamiczny':'Włącz cel dynamiczny'}</button>
+ <button type=button onclick="modal.close();toggleBurn(false)">Stały · ${db.goal} kcal</button></form>
+ <p>Zmiana trybu lub parametrów zeruje dotychczasową korektę. W trybie stałym aktywność może być już wliczona w cel.</p>${smartCard()}`)
+ const f=document.getElementById('energyPrefs')
+ function preview(){
+  const factor=+f.elements.factor.value,share=+f.elements.share.value
+  const changed=factor!==settings.factor||share!==settings.share
+  const result=dynamicEstimate(p,kg,extra,{factor,share},changed?0:db.smartOffset||0)
+  f.querySelector('button').disabled=!result.base
+  f.querySelector('#energyPreview').innerHTML=result.base?
+   `<small>Baza ${result.base} + trening ${result.credit} z ${extra} kcal</small><strong>Dzisiaj · ${result.goal} kcal</strong><span>${macroText(result.goal,kg)}</span><small>${macroNote(result.goal,kg)}${result.offset?' Korekta '+result.offset+' kcal.':''}</small>`:
+   'Nie można zastosować tego celu. Sprawdź profil i skonsultuj cel z dietetykiem.'
+  return {factor,share,changed}
+ }
+ f.oninput=preview;preview()
+ f.onsubmit=e=>{
+  e.preventDefault()
+  const {factor,share,changed}=preview()
+  if(f.querySelector('button').disabled)return
+  if(changed){resetSmart();db.energyChanged=today()}
+  db.energyPrefs={factor,share}
+  modal.close();toggleBurn(true)
+ }
 }
 function burnHistory(start,end){
  const rows=db.burn.map((x,i)=>({...x,i})).filter(x=>x.date>=start&&x.date<=end).sort((a,b)=>b.date.localeCompare(a.date))
@@ -1173,13 +1213,16 @@ function burnEditor(seed={}){
 }
 function recalcBurn(date){
  const saved=db.burnBase?.[date]
- if(saved)db.dailyGoals[date]=round((saved.base+burnSum(burns(date)))*[1,.9,1.07][saved.target])+(saved.offset||0)
+ if(saved){
+  const {goal}=creditedGoal(saved,burnSum(burns(date)))
+  db.dailyGoals[date]=goal>=1400?goal:saved.fixed||db.goal
+ }
 }
 function snapshotEnergy(){
- const {goal,base}=dailyEnergy()
+ const {goal,base,share}=dailyEnergy()
  db.dailyGoals[today()]=goal
  db.burnBase??={}
- if(base)db.burnBase[today()]={base,target:db.person.target,offset:db.smartOffset||0}
+ if(base)db.burnBase[today()]={base,share,fixed:db.goal,target:db.person.target,offset:db.smartOffset||0}
  else delete db.burnBase[today()]
 }
 function foodKcal(date){return round(totals(db.food[dayKey(date)]||[])[0])}
@@ -1197,6 +1240,8 @@ function smartReport(){
  if(!kg||kg/(p.cm/100)**2<18.5)return {...info,reason:'Przed zmianą kalorii skonsultuj cel z dietetykiem.'}
  for(const length of [28,21,14]){
  const span=days.slice(-length),used=span.filter(d=>complete.includes(d))
+ if(db.smart?.date&&span[0]<db.smart.date&&shiftDate(db.smart.date,14)<=today())continue
+ if(db.flexKcal&&db.energyChanged&&span[0]<db.energyChanged)continue
  const first=weigh(span.slice(0,7)),last=weigh(span.slice(-7))
  if(used.length<Math.ceil(length*.8)||first.length<3||last.length<3)continue
  const avg=mean(used.map(foodKcal))
@@ -1212,10 +1257,22 @@ function smartReport(){
  const lastChange=db.smart?.date
  if(lastChange&&shiftDate(lastChange,14)>today())return {...stats,reason:'Kolejna ocena od '+dayKey(shiftDate(lastChange,14))+'. Daj sobie czas na obserwację efektów.'}
  const current=db.flexKcal?round(mean(used.map(d=>db.dailyGoals[d]||db.goal))):db.goal
- const change=Math.abs(target-current)<75?0:Math.sign(target-current)*100
+ // In dynamic mode each historical goal already contains that day's training.
+ if(db.flexKcal&&!dailyEnergy().base)return {...stats,reason:'Sprawdź profil i ustawienia celu dynamicznego.'}
+ const training=used.reduce((n,d)=>n+burnSum(burns(d)),0)
+ stats.training=round(training/used.length)
+ let change=Math.abs(target-current)<75?0:Math.sign(target-current)*100
+ if(+p.target===2){
+  // Use measured rate of gain rather than assuming a fixed energy cost of muscle.
+  const slow=kg*.001,fast=kg*.0025
+  stats.band=[slow,fast]
+  change=weekly<slow?100:weekly>fast?-100:0
+  if(change&&Math.abs(avg-current)>150)return {...stats,reason:'Średnie spożycie różni się od celu o ponad 150 kcal. Sprawdź wpisy i regularność jedzenia przed zmianą celu.'}
+ }
  if(current+change<1400||dailyEnergy().goal+change<1400)return {...stats,reason:'Sprawdź swój cel z dietetykiem.'}
  return {...stats,current,change}
  }
+ if(db.flexKcal&&db.energyChanged&&shiftDate(db.energyChanged,14)>today())return {...info,reason:'Po zmianie parametrów zbieramy dane przez co najmniej 14 dni. Pierwsza ocena od '+dayKey(shiftDate(db.energyChanged,14))+'.'}
  return {...info,reason:'Potrzeba co najmniej 12 pełnych dni z ostatnich 14 oraz po 3 pomiary wagi w pierwszym i ostatnim tygodniu. Dzisiaj jeszcze się nie liczy.'}
 }
 function smartLabel(r){
@@ -1232,7 +1289,9 @@ function smartBox(){
  <div class=energyGuide><strong>${r.reason?'Analiza dziennika':smartLabel(r)}</strong>
  ${r.reason?`<p>${r.reason}</p>`:`<p>${db.flexKcal?'Średni cel dynamiczny':'Obecny cel'} · ${r.current} kcal. Proponowany cel · ${r.current+r.change} kcal.</p>`}
  ${r.length?`<p>Ostatnie ${r.length} dni · ${r.count} pełnych dni · średnio ${r.avg} kcal. Trend wagi · ${r.weekly.toFixed(2).replace('.',',')} kg/tydz.</p>`:''}
- ${!r.reason?`<p>Szacowane utrzymanie · ${r.maintenance} kcal. Cel · ${['utrzymanie','redukcja −10%','masa +7%'][db.person.target]}.</p>`:''}</div>
+ ${r.band?`<p>Orientacyjne tempo na masie · ${r.band.map(x=>round(x*1000)).join('–')} g/tydz. ${r.reason?'':r.change===0?'Waga rośnie w tym zakresie.':r.change>0?'Waga rośnie wolniej od założenia.':'Waga rośnie szybciej od założenia.'}</p>`:''}
+ ${r.training!==undefined?`<p>Zapisane aktywne kcal · średnio ${r.training} dziennie w pełnych dniach. ${db.flexKcal?'Wykorzystujemy zapisane cele z treningami, bez ponownego doliczania spalania.':''}</p>`:''}
+ ${!r.reason?`<p>Szacowane utrzymanie · ${r.maintenance} kcal. Cel · ${['utrzymanie','redukcja −10%','masa (początkowo +7%)'][db.person.target]}.</p>`:''}</div>
  ${r.change?`<p>Zmiana o ${r.change} kcal obejmie dzisiejszy i kolejne dni. ${db.flexKcal?'Cel nadal będzie uwzględniał aktywność.':''}</p><button class=on onclick="acceptSmart()">Zastosuj korektę</button> <button onclick="modal.close()">Zostaw obecny cel</button>`:''}
  ${!db.person?'<button class=on onclick="calculator()">Oblicz cel z profilu</button>':''}
  ${db.smart?`<p>Ostatnia korekta · ${dayKey(db.smart.date)} · ${db.smart.change} kcal</p><button onclick="undoSmart()">Cofnij ostatnią korektę</button>`:''}
@@ -1241,7 +1300,7 @@ function smartBox(){
  <form id=completeDays><div class=smartDays>${r.logged.slice().reverse().map(d=>`<label><input type=checkbox value="${d}" ${r.complete.includes(d)?'checked':''}>${dayKey(d)} · ${foodKcal(d)} kcal</label>`).join('')||'<p>Brak wcześniejszych wpisów z posiłkami.</p>'}</div>
  ${r.logged.length?'<button class=on>Zapisz dni i przelicz</button>':''}</form>
  <details><summary>Jak powstaje propozycja?</summary><p>Wybieramy najdłuższe dostępne okno 28, 21 lub 14 dni z co najmniej 80% pełnych dni. Porównujemy średnie wagi z pierwszych i ostatnich 7 dni, uwzględniając daty pomiarów. Od średniej spożytych kcal odejmujemy szacunkową zmianę zapasów energii (7700 kcal na kg zmiany wagi podzielone przez odstęp w dniach).</p>
- <p>To przybliżenie dla zdrowych dorosłych. Woda i budowanie mięśni mogą zniekształcić wynik. Przy różnicy poniżej 75 kcal pozostawiamy obecny cel. Inaczej proponujemy jeden krok o 100 kcal na 14 dni. Nie stosuj w ciąży ani podczas karmienia.</p></details></div>`)
+ <p>To przybliżenie dla zdrowych dorosłych. Woda i budowanie mięśni mogą zniekształcić wynik. Na masie porównujemy trend z zakresem 0,1–0,25% masy ciała na tydzień. Przy redukcji lub utrzymaniu różnica mniejsza niż 75 kcal nie zmienia celu. Proponujemy maksymalnie jeden krok o 100 kcal co 14 dni. Zmiany wymagają potwierdzenia. Nie stosuj w ciąży ani podczas karmienia.</p></details></div>`)
  modal.scrollTop=0
  document.getElementById('completeDays').onsubmit=e=>{
  e.preventDefault();db.completeMeals??={}
@@ -1382,7 +1441,20 @@ function dashboard(){
  <details open><summary>Regeneracja partii</summary><small>Ostatnia seria na daną partię. Kolor wyróżnia dziś i wczoraj. Oceń gotowość po samopoczuciu.</small>
  <div class=fitRow>${Object.entries(muscles).map(([m,n])=>'<span class='+(n<2?'recentMuscle':'olderMuscle')+'>'+m+' · '+(n===0?'dziś':n===1?'wczoraj':n+' dni temu')+'</span>').join('')||'<small>Brak serii z planu.</small>'}</div></details></section></div>`
 }
-function macroTargets(goal){return [goal,...[.25/4,.3/9,.45/4].map(f=>Math.max(1,round(goal*f)))]}
+function macroPlan(goal,kg){
+ const protein=round(2*kg),fat=round(.9*kg),left=goal-4*protein-9*fat
+ // Leave room for carbohydrate even with very low manual targets.
+ if(kg>=35&&kg<=300&&left>=goal*.2)return {grams:[goal,protein,fat,round(left/4)],weighted:true}
+ return {grams:[goal,...[.25/4,.3/9,.45/4].map(f=>Math.max(1,round(goal*f)))],weighted:false}
+}
+function macroTargets(goal,kg=weightAt(today())){return macroPlan(goal,kg).grams}
+function macroText(goal,kg){
+ const [,b,t,w]=macroTargets(goal,kg)
+ return 'Białko '+b+' g · tłuszcze '+t+' g · węglowodany '+w+' g'
+}
+function macroNote(goal,kg){
+ return macroPlan(goal,kg).weighted?'Białko 2 g/kg · tłuszcze 0,9 g/kg · pozostałe kcal na węglowodany.':'Brak odpowiedniego pomiaru lub zbyt mały budżet na ten podział. Orientacyjnie 25% białka, 30% tłuszczu i 45% węglowodanów.'
+}
 
 db.starFoods??=[]
 db.myMeals??=[]
