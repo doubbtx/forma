@@ -20,7 +20,7 @@ if(window.webkit?.messageHandlers?.scanner){
 bridge = (root / 'ios' / 'camera.js').read_text(encoding='utf8')
 (dst / 'app.js').write_text(js + '\n' + bridge, encoding='utf8')
 html = (src / 'index.html').read_text(encoding='utf8')
-html = html.replace('layout.css?v=19', 'layout.css').replace('app.js?v=19', 'app.js')
+html = html.replace('layout.css?v=20', 'layout.css').replace('app.js?v=20', 'app.js')
 html = '\n'.join(line for line in html.splitlines() if not line.startswith('<link rel='))
 html = html.replace('<script src=install.js></script>', '')
 html = html.replace('Instalacja i udostępnianie', 'Skaner').replace('installMenu()', 'go(2);scanBox(true)')

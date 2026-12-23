@@ -427,7 +427,7 @@ function frequentFoods(){
 function repeatFood(j){add(frequentFoods()[j].x)}
 function quickShelf(){
  const frequent=frequentFoods()
- return `<div class=fitRow><button onclick="bundleBox()">${icon('layers')} Zestawy · ${db.bundles?.length||0}</button><button onclick="dinnerBox()">${icon('moon')} Dobierz kolację</button></div>
+ return `<button class=bookOpen onclick="cookbook()">${icon("book-open")} Książka przepisów</button><div class=fitRow><button onclick="bundleBox()">${icon('layers')} Zestawy · ${db.bundles?.length||0}</button><button onclick="dinnerBox()">${icon('moon')} Dobierz kolację</button></div>
  ${frequent.length?`<details class=frequent><summary>Często wybierane · dodaj jednym kliknięciem</summary>${frequent.map(({x,count},j)=>`<button class=foodEntry onclick="repeatFood(${j})"><span>${esc(x[0])}<small>${x[1]} kcal · użyto ${count} razy</small></span><b>+</b></button>`).join('')}</details>`:''}`
 }
 function bundleBox(){
@@ -1045,7 +1045,7 @@ ${foodTools()}<div class="split diary"><div class="box journal"><div class=line>
 <div class=box><h3>Baza produktów</h3><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
 <div id=foodShelf>${foodShelf()}</div><form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><button type=button class=wide id=moreFoods hidden onclick="document.getElementById('foodSearch').openMenu(lookup.querySelector('input').value)">Szukaj w menu i online</button><select class=wide id=prod aria-label="Produkt" required onchange="rememberPortion()"></select><button type=button class=wide id=starProduct onclick="toggleProduct()"></button>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
 <details><summary>Wpisz własny posiłek</summary><form class=fields id=manual><input class=wide name=title placeholder="Nazwa posiłku" required>${field('cal','Kalorie', '',1)}${field('protein','Białko (g)',0,0,1000,.1)}${field('fat','Tłuszcze (g)',0,0,1000,.1)}${field('carb','Węglowodany (g)',0,0,1000,.1)}<button>Dodaj posiłek</button></form></details></div></div>
-<div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook()">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;db.veggie=veggie;save();suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div><footer>Plan i dziennik są zapisane lokalnie w tej przeglądarce.</footer>`
+<div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook(1)">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;db.veggie=veggie;save();suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div><footer>Plan i dziennik są zapisane lokalnie w tej przeglądarce.</footer>`
 bindFoodSearch();findProduct('');lookup.elements.grams.oninput=measure
 lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;add([products[i][0]+' '+g+' '+(db.savedFoods[i-startSaved]?.pack?.unit||'g'),...nutrients([[i,g]]),{baseName:products[i][0],grams:g,unit:foodUnit(i)}],i)}
 manual.onsubmit=e=>{e.preventDefault();let [n,...v]=new FormData(e.target).values();add([n,...v.map(Number)])};suggest()}
@@ -1078,12 +1078,84 @@ recipes.push(
 ['Indyk z ziemniakami i mizerią',[[26,160],[8,280],[9,150],[29,60],[51,8]],'Ugotuj ziemniaki. Dokładnie usmaż indyka na oleju. Pokrój ogórka w plastry i wymieszaj z jogurtem.'],
 ['Penne z mozzarellą i pomidorami',[[4,80],[35,70],[6,150],[55,5],[2,5]],'Ugotuj penne. Podgrzej passatę z oliwą i czosnkiem. Dodaj makaron i porwaną mozzarellę.'])
 const eligibleMeal=r=>allowed(r)&&(!veggie||!r[1].some(([i])=>[0,7,15,26,30,40,41,42,43,44].includes(i)))
-function cookbook(){
-popup('Wszystkie obiady',`<p>Uwzględniam wykluczenia i wybór diety. Możesz dopasować ilości do swojego celu.</p><input type=search aria-label="Szukaj obiadu" id=mealSearch placeholder="Np. wrap, indyk, ryż"><div id=mealList></div>`)
-modal.scrollTop=0
-mealSearch.oninput=()=>{let q=norm(mealSearch.value.trim())
-mealList.innerHTML=recipes.map((r,i)=>!eligibleMeal(r)||!norm([r[0],...r[1].map(([j])=>products[j][0])].join(' ')).includes(q)?'':`<button onclick="editLunch(recipes[${i}])"><span>${r[0]}</span><strong>${nutrients(r[1])[0]} kcal</strong></button>`).join('')||'<p>Brak pasujących obiadów.</p>'}
-mealSearch.oninput()}
+recipes.push(
+ ['Wrap gyros z sosem czosnkowym',[[45,70],[0,150],[9,80],[13,80],[54,20],[29,60],[55,4],[51,5]],'Pokrój kurczaka w paski, dopraw oregano i słodką papryką. Usmaż do pełnego ścięcia. Wymieszaj jogurt z czosnkiem. Posmaruj tortillę sosem, dodaj mięso i pokrojone warzywa, zwiń.'],
+ ['Chrupiący wrap z kurczakiem w płatkach',[[45,65],[0,140],[17,25],[29,50],[53,15],[9,70],[51,5]],'Obtocz paski kurczaka w połowie jogurtu i pokruszonych płatkach. Skrop olejem, piecz w 200°C do 74°C w środku. Zawiń z ogórkiem i sosem z reszty jogurtu i ketchupu.'],
+ ['Makaron z kurczakiem w sosie cheddar',[[4,80],[0,130],[32,35],[21,100],[3,130],[51,5]],'Ugotuj makaron, na ostatnie kilka minut dorzuć różyczki brokułu. Usmaż kawałki kurczaka do pełnego ścięcia. Dolej mleko, zmniejsz ogień i rozpuść starty cheddar. Wymieszaj z makaronem i brokułem.'],
+ ['Domowy kebab na frytkach',[[8,300],[44,160],[2,8],[9,80],[13,100],[29,65],[55,4]],'Ziemniaki pokrój w słupki, wymieszaj z połową oliwy i piecz w 210°C do zrumienienia. Mięso bez kości dopraw kuminem, pokrój i usmaż na reszcie oliwy do 74°C w środku. Dodaj warzywa i jogurt z czosnkiem.'],
+ ['Miska cheeseburgerowa',[[40,130],[8,250],[32,25],[9,90],[13,90],[54,30],[53,20],[29,35]],'Upiecz kostki ziemniaków na papierze w 210°C do miękkości. Dokładnie wysmaż wołowinę z cebulą, posyp serem. Podaj z ziemniakami, ogórkiem, pomidorem i sosem z ketchupu i jogurtu.'],
+ ['Tacos z wołowiną i kukurydzą',[[45,80],[40,120],[59,60],[13,100],[22,40],[54,30]],'Wysmaż mięso z cebulą i kuminem, dodaj odsączoną kukurydzę. Podgrzej małe tortille, nałóż farsz, pomidora i rozgniecione awokado. Złóż na pół.'],
+ ['Zapiekanka makaronowa z szynką',[[4,80],[42,100],[56,120],[35,60],[6,140],[54,40]],'Ugotuj makaron o dwie minuty krócej niż na opakowaniu. Podduś cebulę i pieczarki z passatą, dodaj szynkę i makaron. Posyp mozzarellą i zapiekaj w 190°C około 15 minut.'],
+ ['Kurczak miodowo-czosnkowy z ryżem',[[0,160],[1,70],[66,12],[55,5],[51,6],[28,90],[3,100]],'Ugotuj ryż i warzywa. Na oleju dokładnie usmaż kurczaka. Dodaj czosnek, miód i dwie łyżki wody. Mieszaj chwilę na małym ogniu, aż sos oblepi mięso.'],
+ ['Klopsiki wołowe w passacie',[[40,140],[17,15],[6,180],[54,40],[55,4],[4,70]],'Wyrób mięso z drobnymi płatkami i łyżką wody. Małe kulki duś pod przykryciem w passacie z cebulą i czosnkiem do 71°C w środku. Podaj z ugotowanym makaronem.'],
+ ['Papryka faszerowana indykiem',[[25,240],[26,140],[48,120],[6,90],[35,40],[2,5]],'Przekrój paprykę i usuń gniazda nasienne. Na oliwie dokładnie usmaż drobno pokrojonego indyka. Połącz z ugotowanym ryżem i passatą. Napełnij połówki, posyp mozzarellą i piecz w 190°C do miękkości.'],
+ ['Schab po myśliwsku z ziemniakami',[[41,150],[8,260],[56,120],[54,50],[34,30],[51,5]],'Ugotuj ziemniaki. Cienkie plastry schabu obsmaż z obu stron. Dodaj cebulę, pieczarki i trochę wody. Duś do miękkości i pełnego ugotowania mięsa. Zabiel śmietanką.'],
+ ['Indyk z kuskusem i pomarańczą',[[26,150],[49,65],[62,120],[57,60],[2,6],[64,12]],'Zalej kuskus wrzątkiem według instrukcji. Dokładnie usmaż paski indyka na oliwie, dodaj szpinak. Wymieszaj z kaszą, kawałkami obranej pomarańczy i migdałami.'],
+ ['Krem brokułowy z grzankami',[[3,260],[8,120],[54,35],[55,4],[37,120],[12,60],[2,5]],'Zeszklij cebulę i czosnek na oliwie. Dodaj ziemniaki i tyle wody, by je przykryć. Po 10 minutach dodaj brokuł. Gotuj do miękkości, zmiksuj z serkiem i podaj z opieczonym chlebem.'],
+ ['Curry z soczewicy i szpinaku',[[5,170],[6,150],[57,80],[54,50],[1,55],[29,50],[51,5]],'Ugotuj ryż. Na oleju podsmaż cebulę z curry. Dodaj ugotowaną soczewicę i passatę, duś 8 minut. Dodaj szpinak, zdejmij z ognia i podaj z jogurtem.'],
+ ['Quesadilla z fasolą i cheddarem',[[45,70],[58,120],[32,40],[59,45],[25,70],[6,35]],'Rozgnieć ugotowaną fasolę z passatą. Rozsmaruj na połowie tortilli, dodaj paprykę, kukurydzę i cheddar. Złóż i zrumień z obu stron na suchej patelni.'],
+ ['Makaron z pesto szpinakowo-orzechowym',[[4,80],[57,65],[65,18],[2,8],[55,3],[37,100]],'Ugotuj makaron i zachowaj kilka łyżek wody. Zmiksuj umyty szpinak, orzechy, oliwę, czosnek i serek. Połącz z makaronem, rozrzedzając sos wodą z gotowania.'],
+ ['Tofu w sosie orzechowym z brokułem',[[10,160],[3,150],[1,55],[20,20],[55,4],[51,5]],'Ugotuj ryż i brokuł. Osusz tofu, pokrój i zrumień na oleju. Rozprowadź masło orzechowe w gorącej wodzie z czosnkiem. Podgrzej z tofu i brokułem, podaj z ryżem.'],
+ ['Placki ziemniaczane z serkiem wiejskim',[[8,280],[11,55],[50,20],[54,30],[51,10],[37,150],[9,80]],'Zetrzyj ziemniaki i cebulę, odciśnij wodę. Dodaj jajko i mąkę. Smaż cienkie placki z obu stron, aż środek się zetnie. Podaj z serkiem i ogórkiem.'],
+ ['Pierogi leniwe z truskawkami',[[14,170],[11,50],[50,50],[60,140],[29,40]],'Rozgnieć twaróg z jajkiem, wmieszaj mąkę. Uformuj wałki i pokrój ukośnie. Gotuj partiami w lekko wrzącej wodzie około 3 minuty od wypłynięcia, aż środek będzie ugotowany. Podaj z truskawkami i jogurtem.'],
+ ['Ryż zapiekany z jabłkiem i twarogiem',[[48,180],[19,170],[14,120],[21,60],[65,12],[66,8]],'Wymieszaj ugotowany ryż z mlekiem i twarogiem. Przełóż do naczynia, przykryj startym jabłkiem i cynamonem. Piecz w 180°C około 20 minut. Dodaj orzechy i miód.']
+)
+evening.push(
+ ['Zapiekanki z pieczarkami',[[46,85],[56,150],[27,40],[54,30],[53,15]],'Podduś pieczarki i cebulę z łyżką wody, odparuj. Ułóż na połówkach bułki, posyp serem. Zapiecz w 200°C do roztopienia sera. Podaj z ketchupem.'],
+ ['Roladki z tortilli z szynką',[[45,65],[42,75],[14,70],[29,20],[9,70],[57,25]],'Rozetrzyj twaróg z jogurtem. Posmaruj tortillę, ułóż szynkę, szpinak i paski ogórka. Zwiń ciasno i pokrój na roladki.'],
+ ['Sałatka z kurczakiem i grzankami',[[0,140],[57,60],[13,120],[12,50],[29,55],[55,3],[2,5]],'Dokładnie usmaż kurczaka na oliwie. Opiecz chleb i pokrój w kostkę. Połącz z umytym szpinakiem i pomidorem. Polej jogurtem z czosnkiem.'],
+ ['Omlet z mozzarellą i pomidorem',[[11,110],[35,50],[13,100],[57,40],[2,4]],'Podduś szpinak i pomidora na oliwie. Wlej roztrzepane jajka, dodaj mozzarellę i smaż pod przykryciem do ścięcia jajek.'],
+ ['Pasta z czerwonej fasoli na grzankach',[[58,130],[12,75],[55,3],[2,6],[25,100]],'Zblenduj ugotowaną fasolę z oliwą, czosnkiem i odrobiną wody. Posmaruj grzanki i dodaj paski papryki.'],
+ ['Kuskus z serkiem i warzywami',[[49,50],[37,150],[9,80],[25,90],[59,40]],'Przygotuj kuskus według instrukcji. Przestudź i wymieszaj z serkiem, odsączoną kukurydzą i pokrojonymi warzywami.'],
+ ['Tosty z indykiem i serem',[[47,85],[26,100],[27,30],[13,70],[51,4]],'Cienkie plastry indyka dokładnie usmaż na oleju. Włóż między kromki z serem i pomidorem, zapiecz w opiekaczu.'],
+ ['Makaron na słodko z malinami',[[4,65],[14,100],[29,50],[63,110],[66,8]],'Ugotuj makaron. Rozgnieć twaróg z jogurtem i miodem. Wymieszaj z makaronem i dodaj maliny.']
+)
+const breakfasts=[
+ ['Nocna owsianka z borówkami',[[17,50],[16,150],[21,80],[61,90],[64,12]],'Wymieszaj płatki ze skyrem i mlekiem. Przykryj i wstaw na noc do lodówki. Rano dodaj borówki i migdały.'],
+ ['Placuszki bananowe ze skyrem',[[18,110],[11,55],[17,45],[16,100],[51,4]],'Zmiksuj banana, jajko i płatki. Smaż małe placuszki na oleju z obu stron do ścięcia środka. Podaj ze skyrem.'],
+ ['Jajecznica ze szpinakiem i szynką',[[11,110],[42,50],[57,60],[33,5],[12,70]],'Podgrzej szynkę i szpinak na maśle. Dodaj jajka i mieszaj do ścięcia. Podaj z chlebem.'],
+ ['Tosty francuskie z truskawkami',[[47,80],[11,55],[21,50],[33,5],[60,130],[16,80]],'Namocz chleb w jajku roztrzepanym z mlekiem. Smaż na maśle z obu stron do pełnego ścięcia jajka. Podaj ze skyrem i truskawkami.'],
+ ['Bułka z pastą jajeczną',[[46,75],[11,100],[29,30],[9,70],[52,8]],'Ugotuj jajka na twardo, obierz i posiekaj. Wymieszaj z jogurtem i majonezem. Nałóż na bułkę i przykryj ogórkiem.'],
+ ['Owsianka jabłkowa z orzechami',[[17,55],[21,180],[19,130],[65,15]],'Gotuj płatki w mleku z połową startego jabłka do zgęstnienia. Dodaj cynamon, resztę jabłka i orzechy.'],
+ ['Śniadaniowa tortilla z jajkiem i fasolą',[[45,65],[11,100],[58,70],[13,70],[2,4]],'Podgrzej ugotowaną fasolę na oliwie. Dodaj jajka i mieszaj do ścięcia. Zawiń w ciepłą tortillę z pokrojonym pomidorem.']
+]
+const snacks=[
+ ['Koktajl truskawkowy na kefirze',[[38,200],[60,130],[18,60]],'Zmiksuj umyte truskawki, banana i kefir. Podawaj schłodzone.'],
+ ['Jabłko z kremem orzechowym',[[19,150],[20,15],[16,80]],'Wymieszaj skyr z masłem orzechowym. Pokrój jabłko w łódeczki i maczaj w kremie.'],
+ ['Deser malinowy z czekoladą',[[16,150],[63,80],[68,12]],'Rozgnieć połowę malin. Układaj na przemian skyr i mus. Dodaj całe maliny i startą czekoladę.'],
+ ['Warzywa z pastą z ciecierzycy',[[23,80],[2,5],[55,2],[28,80],[9,90]],'Zmiksuj ugotowaną ciecierzycę z oliwą, czosnkiem i łyżką wody. Podaj z marchewką i ogórkiem w słupkach.'],
+ ['Serek wiejski z borówkami i migdałami',[[37,150],[61,70],[64,10]],'Dodaj umyte borówki do serka. Posiekaj migdały i posyp nimi wierzch.']
+]
+function cookbook(slot=-1){
+ const groups=[breakfasts,recipes,evening,snacks]
+ popup('Książka przepisów',`<div class=fitStack id=recipeBook>
+ <input type=search aria-label="Szukaj przepisu" id=mealSearch placeholder="Danie lub składniki, np. ryż kurczak">
+ <div class=fitPair><select aria-label="Posiłek" id=recipeSlot><option value="-1">Wszystkie posiłki</option>${mealNames.map((name,i)=>`<option value="${i}">${name}</option>`).join('')}</select>
+ <select aria-label="Wartości odżywcze" id=recipeFilter><option value="all">Dowolne makro</option><option value="protein">Od 30 g białka</option><option value="light">Do 500 kcal</option><option value="both">Oba warunki</option></select></div>
+ <small id=recipeCount aria-live=polite></small></div><div id=mealList></div>`)
+ modal.scrollTop=0
+ const book=document.getElementById('recipeBook'),category=book.querySelector('#recipeSlot')
+ category.value=slot
+ const entries=groups.flatMap((rows,k)=>rows.filter(eligibleMeal).map(r=>({
+  r,k,values:nutrients(r[1]),words:norm([r[0],...r[1].map(([j])=>products[j][0])].join(' '))
+ })))
+ function refresh(){
+  const q=norm(book.querySelector('input').value.trim()).split(/[,\s]+/)
+  const filter=book.querySelector('#recipeFilter').value
+  const hits=entries.filter(({k,words,values:[kcal,p]})=>
+   (+category.value===-1||k===+category.value)&&q.every(x=>words.includes(x))&&
+   (filter==='all'||filter==='light'||p>=30)&&(filter==='all'||filter==='protein'||kcal<=500))
+  book.querySelector('#recipeCount').textContent='Wyniki · '+hits.length+' · Uwzględniam dietę i wykluczenia'
+  const list=document.getElementById('mealList')
+  list.innerHTML=hits.map(({r,k,values:[kcal,p]},i)=>`<button data-dish="${i}"><span>${esc(r[0])}<small>${mealNames[k]} · ${p} g białka</small></span><strong>${kcal} kcal</strong></button>`).join('')||'<p>Brak pasujących dań. Zmień filtr lub wyszukiwane składniki.</p>'
+  list.onclick=e=>{
+   const button=e.target.closest('[data-dish]')
+   if(button){const {r,k}=hits[+button.dataset.dish];editLunch(r,-1,k)}
+  }
+ }
+ book.oninput=refresh
+ refresh()
+}
 function lunchRow(name,items,portions){
 let active=items.filter(([,g])=>g>0)
 return [name,...nutrients(active.map(([i,g])=>[i,g/portions])),{items:active,portions}]}
@@ -1138,7 +1210,7 @@ const balance=macroTargets(dailyEnergy().goal).map((v,i)=>Math.max(0,round(v-tot
 hint.innerText=fit.length?'Propozycje według pozostałych kalorii i makro · '+balance[0]+' kcal · '+macros(['',...balance])+'. Dopasowanie orientacyjne.':'Brak pasującej porcji. Poniżej inspiracje przekraczające dzisiejszy cel.'
 if(fit.length)choices=fit
 offset=next?(offset+Math.min(3,choices.length-1))%choices.length:0;choices.push(...choices.splice(0,offset));moreIdeas.hidden=choices.length<=3
-ideas.innerHTML=choices.slice(0,3).map(({row,qty,r},i)=>`<div class=box><h3>${row[0]}</h3><p><strong>${row[1]} kcal</strong> · ${macros(row)}</p><p>${qty.map(([j,g])=>products[j][0]+' '+g+' g').join(' · ')}</p><p>${r}</p><button class=on onclick="editLunch([choices[${i}].name,choices[${i}].qty,choices[${i}].r])">+ Dodaj obiad</button></div>`).join('')}
+ideas.innerHTML=choices.slice(0,3).map(({row,qty,r},i)=>`<div class=box><h3>${row[0]}</h3><p><strong>${row[1]} kcal</strong> · ${macros(row)}</p><p>${qty.map(([j,g])=>products[j][0]+' '+g+' g').join(' · ')}</p><p>${r}</p><button class=on onclick="editLunch([choices[${i}].name,choices[${i}].qty,choices[${i}].r],-1,1)">+ Dodaj obiad</button></div>`).join('')}
 data.push(...`Martwy ciąg rumuński|Sztanga|1|Trzymaj gryf blisko ud, lekko ugnij kolana. Cofaj biodra przy neutralnych plecach do rozciągnięcia tyłu ud. Wyprostuj biodra bez odchylania tułowia.
 Wiosłowanie na wyciągu|Wyciąg|0|Usiądź stabilnie. Prowadź łokcie wzdłuż tułowia, przyciągając uchwyt do brzucha. Powoli wyprostuj ramiona bez kołysania.
 Prostowanie nóg|Maszyna|0|Ustaw oś maszyny na wysokości kolan, wałek nad kostkami. Wyprostuj nogi bez zamachu i wróć powoli.
@@ -1288,7 +1360,7 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').re
 function allowed([name,items]){
 let words=norm(name+' '+items.map(([i])=>products[i][0]).join(' '))
 return !db.avoid.some(x=>/^ryb(a|y)?$/.test(norm(x))?items.some(([i])=>[7,15].includes(i)):words.includes(norm(x)))}
-function dislikes(){popup('Czego nie lubisz?',`<p>Wpisz fragmenty nazw składników po przecinku, np. ryby, pieczarki, boczek. Filtr dotyczy propozycji obiadów. Nie wykrywa alergenów ani składników ukrytych w gotowych produktach.</p><form id=avoidForm><input name=items aria-label="Wykluczenia"><button class=on>Zapisz</button><button type=button onclick="avoidForm.elements.items.value=''">Wyczyść</button></form>`)
+function dislikes(){popup('Czego nie lubisz?',`<p>Wpisz fragmenty nazw składników po przecinku, np. ryby, pieczarki, boczek. Filtr dotyczy propozycji dań. Nie wykrywa alergenów ani składników ukrytych w gotowych produktach.</p><form id=avoidForm><input name=items aria-label="Wykluczenia"><button class=on>Zapisz</button><button type=button onclick="avoidForm.elements.items.value=''">Wyczyść</button></form>`)
 avoidForm.elements.items.value=db.avoid.join(', ');avoidForm.onsubmit=e=>{e.preventDefault();db.avoid=avoidForm.elements.items.value.split(',').map(x=>x.trim()).filter(Boolean);save();modal.close();render()}}
 db.savedFoods??=[]
 const startSaved=products.length

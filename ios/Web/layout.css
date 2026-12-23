@@ -758,3 +758,8 @@ button.foodEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-ite
  .todayRun p{max-width:68%}
  .todayRun h2{font-size:36px}
 }
+.mealShortcuts .bookOpen{width:100%;color:var(--l)}
+#recipeBook select{width:100%;min-width:0;padding:10px 6px;font-size:16px}
+#mealList button small{display:block;color:#b9bdc2;font-weight:400;margin-top:5px}
+#mealList button strong{color:var(--l)}
+@media(max-width:440px){#recipeBook .fitPair{grid-template-columns:1fr}}

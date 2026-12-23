@@ -33,5 +33,33 @@ w.dinnerBox()
 get('[data-evening]').click()
 get('#lunchEdit [type=submit]').click()
 assert.equal(w.frequentFoods()[1].x[5].slot,2)
+get('.bookOpen').click()
+const results=()=>Array.from(w.document.querySelectorAll('[data-dish]'))
+assert.equal(results().length,69)
+assert(!/NaN|undefined/.test(get('#mealList').textContent))
+function change(selector,value){
+ const input=get(selector)
+ input.value=value
+ input.dispatchEvent(new w.Event('input',{bubbles:true}))
+}
+change('#recipeFilter','both')
+assert(results().length>0)
+for(const result of results()){
+ assert(parseInt(result.querySelector('strong').textContent)<=500)
+ assert(parseFloat(result.querySelector('small').textContent.split('·')[1])>=30)
+}
+change('#recipeFilter','all')
+change('#recipeSlot','0')
+assert.equal(results().length,7)
+change('#mealSearch','borowki platki')
+assert.equal(results().length,1)
+results()[0].click()
+assert.equal(get('#lunchEdit [name=slot]').value,'0')
+modal.close()
+w.dislikes()
+get('#avoidForm [name=items]').value='ryby, cheddar'
+get('#avoidForm').requestSubmit()
+w.cookbook()
+assert(!/Łosoś|tuńczyk|cheddar/i.test(get('#mealList').textContent))
 w.close()
 console.log('Dziennik, edycja gramatury, zestawy i kolacje OK')
