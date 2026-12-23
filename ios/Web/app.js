@@ -1093,14 +1093,18 @@ function burnEditor(seed={}){
  const previous=db.burn[seed.index],date=previous?.date||seed.date||today()
  const sport=previous?.sport??seed.sport??0
  const mins=previous?.min||seed.min||''
+ const choices=(name,title,options,selected)=>`<fieldset class=burnChoices><legend>${title}</legend><div>
+ ${options.map((text,i)=>`<label><input type=radio name="${name}" value="${i}" ${i===+selected?'checked':''}><span>${text}</span></label>`).join('')}
+ </div></fieldset>`
  popup(previous?'Edytuj trening':'Energia z treningu',`<form id=burnForm>
  <div class=burnTabs><button type=button data-mode=kcal>Wpisz kcal</button><button type=button data-mode=time>Oblicz z czasu</button></div>
- <div class=burnPair>${selectBox('sport','Aktywność',sports,sport)}<label>Data<input name=dt type=date max="${today()}" value="${date}" required></label></div>
+ ${choices('sport','Aktywność',sports,sport)}
+ <div class=burnPair><label>Data<input name=dt type=date max="${today()}" value="${date}" required></label>
+ <label><span id=minuteLabel></span><input name=min type=number min=1 max=1440 inputmode=numeric value="${mins}" placeholder="min"></label></div>
  <div id=directBurn><label>Aktywne kcal z treningu<input type=number min=1 max=20000 inputmode=numeric name=active placeholder="np. 250" value="${previous?.kcal||''}"></label>
  <div class=quickValues>${[100,200,300,500].map(v=>`<button type=button data-kcal="${v}">${v} kcal</button>`).join('')}</div></div>
- <label><span id=minuteLabel></span><input name=min type=number min=1 max=1440 inputmode=numeric value="${mins}" placeholder="min"></label>
  <div id=timedBurn><div class=quickValues>${[15,30,45,60].map(v=>`<button type=button data-min="${v}">${v} min</button>`).join('')}</div>
- <div class=burnPair>${selectBox('level','Intensywność',['Lekka','Średnia','Duża'],previous?.level??1)}
+ <div class=burnPair>${choices('level','Intensywność',['Lekka','Średnia','Duża'],previous?.level??1)}
  ${field('kg','Waga (kg)',previous?.kg||weightAt(date),1,500,.1)}</div>
  <small>Szacunek uwzględnia wagę, czas i intensywność. Odliczamy energię spoczynkową.</small></div>
  <button class=on type=submit aria-live=polite>Zapisz</button>
@@ -1117,9 +1121,10 @@ function burnEditor(seed={}){
  f.querySelector('#directBurn').hidden=timed
  f.querySelector('#timedBurn').hidden=!timed
  e.active.disabled=timed;e.active.required=!timed
- e.kg.disabled=e.level.disabled=!timed
+ e.kg.disabled=!timed
+ f.querySelector('#timedBurn fieldset').disabled=!timed
  e.min.required=timed
- f.querySelector('#minuteLabel').textContent=timed?'Czas (min)':'Czas (min, opcjonalnie)'
+ f.querySelector('#minuteLabel').textContent=timed?'Czas (min)':'Czas (opcjonalnie)'
  f.querySelectorAll('[data-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String((btn.dataset.mode==='time')===timed)))
  preview()
  }

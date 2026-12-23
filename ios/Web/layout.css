@@ -451,30 +451,39 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
 .smartDays label{display:flex;width:auto;min-width:0;gap:10px;align-items:center;background:#ffffff06;padding:10px;border-radius:10px;min-height:44px;font-size:14px}
 .smartDays input{width:20px;height:20px;min-height:0;accent-color:#c3fa58}
 .smartHelp summary{cursor:pointer;color:#c3fa58}
-#burnForm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-#burnForm [hidden]{display:none}
-#burnForm label{display:grid;width:100%;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;font-size:14px}
-#burnForm input,#burnForm select{width:100%;min-width:0;font-size:16px;box-sizing:border-box}
-#burnForm input[name=active]{font-size:24px;font-weight:700}
-.burnTabs,.burnPair,.quickValues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.burnTabs{padding:4px;background:#111214;border-radius:14px}
-.burnTabs button,.quickValues button{min-height:44px;padding:6px;font-size:14px;justify-content:center}
-.burnTabs [aria-pressed=true]{background:#c3fa58;color:#121411}
-.quickValues{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px}
-.quickValues button{font-size:13px;padding:4px;white-space:normal}
-#timedBurn .burnPair{margin:12px 0}
-#burnForm button[type=submit]{justify-content:center;min-height:48px}
 .burnToday{display:grid;gap:6px}
 .burnToday button{width:100%;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:12px;font-size:14px}
 .burnToday b{color:#74c9ff}
-#burnForm label{border:0;background:transparent;margin:0;padding:0;gap:6px}
-#burnForm select{padding-inline:8px 18px;font-size:16px}
-#burnForm input[type=date]{padding-inline:6px}
-#burnForm .burnTabs button[aria-pressed=true]{color:#111;background:#c3fa58;opacity:1}
-#burnForm .burnPair{margin:0}
-#burnForm #timedBurn .burnPair{margin:12px 0}
-#burnForm .quickValues{margin:8px 0 0}
-#burnForm input{background:#121314;border:1px solid #373a3b;border-radius:12px;padding:10px;min-height:46px;color:white}
+#burnForm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:0}
+#burnForm [hidden]{display:none}
+#burnForm label,#burnForm legend{margin:0;padding:0;border:0;background:transparent;color:#bec2c9;font:600 14px/1.3 Arial}
+#burnForm label{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;gap:6px;align-content:end}
+#burnForm input:not([type=radio]){width:100%;min-width:0;box-sizing:border-box;font-size:16px;background:#121314;border:1px solid #373a3b;border-radius:12px;padding:10px;height:46px;color:white}
+#burnForm input[name=active]:not([type=radio]){font-size:22px;font-weight:700}
+.burnTabs,.burnPair,.quickValues,.burnChoices>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.burnTabs{padding:4px;background:#111214;border-radius:14px}
+.burnTabs button,.quickValues button{min-height:44px;padding:6px;font-size:14px;justify-content:center}
+.burnTabs button[aria-pressed=true]{background:var(--l);color:#121411}
+.quickValues{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px;gap:8px}
+.quickValues button{font-size:13px;padding:4px}
+#burnForm .burnChoices{margin:0;padding:0;min-width:0;border:none}
+.burnChoices>div{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:stretch}
+#burnForm .burnChoices legend{margin-bottom:6px}
+#burnForm .burnChoices label{position:relative;cursor:pointer;align-content:stretch}
+#burnForm .burnChoices input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.burnChoices span{display:grid;place-items:center;min-height:44px;padding:6px 3px;text-align:center;border-radius:11px;border:1px solid #3b3e40;color:#e1e3e5;background:#202224;overflow-wrap:anywhere}
+.burnChoices input:checked+span{background:#29321d;border-color:var(--l);color:var(--l)}
+.burnChoices input:focus-visible+span{outline:2px solid #fff;outline-offset:2px}
+#timedBurn .quickValues{margin-top:0}
+#timedBurn .burnPair{margin:12px 0;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+#burnForm button[type=submit]{justify-content:center;min-height:48px}
+@media(max-width:500px){
+ #timedBurn .burnPair{grid-template-columns:minmax(0,1fr)}
+ .burnChoices span{font-size:13px}
+}
+@media(max-width:380px){
+ #burnForm>.burnChoices>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 
 /* Forms share the available column width, including native date controls on iOS. */
 dialog{overscroll-behavior:contain}
