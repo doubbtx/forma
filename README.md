@@ -34,16 +34,8 @@ Dziennik jest zapisywany lokalnie w przeglądarce lub aplikacji. Wpisy nie synch
 - Zdjęcia ćwiczeń pochodzą z [Free Exercise DB](https://github.com/yuhonas/free-exercise-db).
 - [Barlow Condensed](web/OFL.txt), [Lucide](web/license.txt) i [ZXing](web/zxing-license.txt) mają odrębne licencje.
 
-## Zegarki i aktywność
+## Energia z treningów
 
-W sekcji **Dzisiaj → Zegarki** wybierz wyeksportowany plik treningowy FIT lub TCX do 25 MB. Przed zapisem zweryfikuj rodzaj aktywności i sposób raportowania kalorii przez producenta. Pliki są przetwarzane lokalnie. Odczyt ze Zdrowia Apple jest dostępny wyłącznie w projekcie natywnym iOS. Wersja przeglądarkowa i skrót z Safari wymagają importu pliku lub ręcznego wpisu.
+W sekcji **Dzisiaj → Energia z treningów** wpisz aktywne kcal lub wybierz czas i intensywność. Przy obliczaniu z czasu FORMA korzysta z wagi i szacuje wydatek ponad spoczynek. Dotknij dzisiejszego wpisu, aby go poprawić lub usunąć. Wcześniejsze wpisy znajdziesz w Postępach.
 
-Domyślny cel kalorii jest stały. Opcjonalny cel dynamiczny porównuje bazę siedzącą plus treningi ze spoczynkiem plus aktywne kcal dnia ze Zdrowia. Wybiera większy szacunek i stosuje korektę celu raz. Dane z urządzeń oraz wyliczenia na podstawie MET są przybliżone.
-
-Plik web/fit.js jest dołączony. Aby odtworzyć go po zmianie scripts/fit.mjs, uruchom npm ci, npm run build:fit oraz npm run sync:ios. [Licencje czytnika FIT](web/fit-LICENSE.txt).
-
-## Skróty Apple i inteligentny cel
-
-W Safari wybierz **Dzisiaj → Zegarki → Skróty Apple · konfiguracja**. Utwórz skrót FORMA na iPhonie według instrukcji z generatora. Zacznij od energii aktywnej z jednego źródła. Skrót sumuje odczyty z dziś i otwiera aplikację, przekazując wartości w części adresu po znaku #. Nie udostępniaj szablonu ani linku z pomiarami. Adres może być widoczny w historii przeglądarki. Dane są przypisane do lokalnego dziennika. Jeżeli korzystasz z osobnej aplikacji na ekranie początkowym, możesz wybrać lokalny schowek i wkleić pomiary w niej. Otwieranie samej strony nie uruchamia Skrótów. Import sum dnia nie tworzy osobnych treningów.
-
-W sekcji **Inteligentny cel** potwierdzaj ukończone dni jedzenia. Do pierwszej analizy potrzeba 12 kompletnych dni z 14 i trzech ważeń w każdym tygodniu. Propozycja uwzględnia trend wagi i wymaga akceptacji. W trybie dynamicznym jest korektą dziennego wyliczenia. Zmiana trybu lub ponowne ustalenie celu resetuje korektę.
+Cel stały nie zmienia się po treningu. Cel dynamiczny wykorzystuje bazę siedzącą plus energię z treningów i korektę celu. W sekcji **Inteligentny cel** potwierdzaj ukończone dni jedzenia. Do pierwszej analizy potrzeba 12 kompletnych dni z 14 i trzech ważeń w każdym tygodniu. Propozycja uwzględnia trend wagi i wymaga akceptacji.
