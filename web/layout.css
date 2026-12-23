@@ -605,3 +605,6 @@ dialog .fitCheck input{width:21px;height:21px;min-height:0;flex:none;accent-colo
 #cardioPlayer progress{height:10px;margin:0}
 #cardioClock{font:800 clamp(56px,12vw,92px)/1 system-ui;color:var(--l);letter-spacing:-.04em}
 #fav:empty{display:none}
+#gymFocus{line-height:1.45;color:var(--l);overflow-wrap:anywhere}
+dialog label.fitStack:has(#gymChoice){background:none;border:0;padding:0}
+#gymChoice{border:1px solid var(--b);background:#121314;min-height:44px;padding:10px;border-radius:12px}

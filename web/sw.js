@@ -1,4 +1,4 @@
-const CACHE='forma-shell-v15'
+const CACHE='forma-shell-v16'
 const base=new URL(self.registration.scope).pathname
 const core=['/','/app.js','/install.js','/icons.js','/zxing.js','/layout.css','/nutrition.css','/font.ttf','/manifest.webmanifest','/forma-180.png','/forma-192.png','/forma-512.png'].map(path=>base+path.slice(1))
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(core.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())))

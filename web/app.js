@@ -30,7 +30,7 @@ function render(){
 tabs.innerHTML=[[5,'Dzisiaj','sun'],[0,'Atlas','dumbbell'],[1,'Mój plan','calendar-days'],[2,'Odżywianie','apple'],[4,'Postępy','chart-no-axes-combined']].map(([id,title,symbol])=>`<button class="${page===id?'active':''}" onclick="go(${id})">${icon(symbol)}${title}</button>`).join('')
 fav.innerHTML=icon('heart');fav.classList.toggle('liked',page===3)
 if(db.flexKcal&&db.dailyGoals[today()]!==dailyEnergy().goal){snapshotEnergy();save()}
-if(page===5){if(app.dataset)app.dataset.workDate=today();if(db.cardioMode)cardioToday();else todayPage();if(!db.cardioMode||!db.cardioActive?.until)app.insertAdjacentHTML("beforeend",dashboard()+burnPanel());tickBreak()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
+if(page===5){if(app.dataset)app.dataset.workDate=today();dayScreen();if(!cardioNow()||!db.cardioActive?.until)app.insertAdjacentHTML("beforeend",dashboard()+burnPanel());tickBreak()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
 app.innerHTML=`<div class="top line"><div><h1>${page?'Ulubione':'Atlas'} <span>ćwiczeń${page?'':' '}</span></h1><p>Wybierz partię mięśniową i dodaj ćwiczenia do swojego planu.</p></div><label>${icon('search')}<input type=search placeholder="Szukaj ćwiczenia..." oninput="q=this.value;selectedPart='';g=0;list()"></label></div><div class="row filters" id=filters></div><div id=results></div><footer>Zdjęcia ćwiczeń · <a href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a></footer>`.replace('Ulubione <span>ćwiczeń','Ulubione <span>ćwiczenia');list()}
 icons()}
 function muscleArt(j){
@@ -119,20 +119,102 @@ function acceptPlan(replace){
 if(replace&&!confirm('Usunąć dotychczasowy plan i zastąpić go nowym?'))return
 if(db.personal)swapPlan()
 db.plan=replace?draft:db.plan.concat(draft);db.prefs=prefs;db.tip=aims[prefs.aim]+' · Sugerowane przerwy '+rest[prefs.aim];day=prefs.days[0];save();modal.close();render()}
-function record(){
-let xs=db.plan.filter(x=>x.d===day)
-popup('Zakończ trening',`<p>Plan na dzień „${days[day]}”. Zaznacz wykonane ćwiczenia i popraw liczbę serii.</p><form id=done>
- <label class=doneDate>Data treningu<input type=date name=date required max="${today()}" value="${today()}"></label>
+function dayChoice(){
+ return db.dayChoice?.date===today()?db.dayChoice:null
+}
+function cardioNow(){
+ const c=dayChoice()
+ if(c?.kind==='logged'&&!db.sessions.some(([d,,w])=>d===today()&&w?.manual))return db.cardioMode
+ return c?c.kind==='cardio':db.cardioMode
+}
+function gymDays(){
+ return days.flatMap((name,d)=>{
+  const items=db.plan.filter(x=>x.d===d)
+  const focus=[...new Set(items.map(x=>group(x.i)===5?tagsFor(x.i)[0]:groups[group(x.i)]))]
+  return items.length?[{d,label:name+' · '+focus.join(' + ')}]:[]
+ })
+}
+function activityPicker(){
+ pauseCardio()
+ if(page===5)render()
+ const choices=gymDays(),active=workoutFor(),manual=db.sessions.findIndex(([d,,w])=>d===today()&&w?.manual)
+ const selected=dayChoice()?.d??weekday()
+ popup('Zmień aktywność',`<div class=fitStack>
+ <small>Zmiana na dziś nie przesuwa tygodniowego planu i nie usuwa zapisanych wyników.</small>
+ ${choices.length?`<label class=fitStack>Siłownia · wybierz zestaw<select id=gymChoice onchange="document.getElementById('gymFocus').textContent=this.selectedOptions[0].dataset.focus">${choices.map(({d,label})=>`<option value="${d}" data-focus="${label}" ${d===selected?'selected':''}>${days[d]}</option>`).join('')}</select><span id=gymFocus>${(choices.find(x=>x.d===selected)||choices[0]).label}</span></label>
+ <button class=on onclick="record(+document.getElementById('gymChoice').value)">Zapisz wykonany trening</button>
+ <small>Możesz zmienić datę, ćwiczenia i serie przed zapisaniem.</small>`:''}
+ ${manual>=0?`<button onclick="editSession(${manual})">Popraw dzisiejszy wpis</button>`:''}
+ ${active?'<button onclick="chooseToday(\'gym\')">Otwórz rozpoczętą siłownię</button>':choices.length?'<button onclick="chooseToday(\'gym\',+document.getElementById(\'gymChoice\').value)">Ćwicz teraz seriami</button>':'<button onclick="modal.close();go(0)">Dodaj ćwiczenia do planu siłowego</button>'}
+ <div class=fitRow><button onclick="chooseToday('cardio')">Cardio w rytmie</button><button onclick="chooseToday('rest')">Odpoczynek</button></div>
+ <button onclick="burnEditor({sport:1,min:20})">Zapisz bieg lub inną aktywność</button>
+ <button onclick="chooseToday()">Przywróć plan na dziś</button></div>`)
+}
+function chooseToday(kind,d){
+ if(kind)db.dayChoice={date:today(),kind,d}
+ else delete db.dayChoice
+ save();if(modal.open)modal.close();go(5)
+}
+function dayScreen(){
+ const choice=dayChoice()
+ if(cardioNow())cardioToday()
+ else if(choice?.kind==='logged'&&db.sessions.some(([d,,w])=>d===today()&&w?.manual))app.innerHTML='<div class="top line"><h1>Dzi<span>siaj</span></h1></div>'
+ else if(choice?.kind==='rest')app.innerHTML='<div class="top line"><h1>Dzi<span>siaj</span></h1></div><section class=box><h2>Odpoczynek</h2><p>Jutro wracasz do zwykłego harmonogramu.</p></section>'
+ else todayPage()
+ const top=app.querySelector('.top')
+ if(!top)return
+ const manual=db.sessions.map(([date,n,w],id)=>date===today()&&w?.manual?`<div class=fitRow><b>Siłownia ✓ · ${n} serii</b><button onclick="editSession(${id})">Popraw wpis</button></div>`:'').join('')
+ const actions=top.querySelector('.actions')||top
+ actions.insertAdjacentHTML('beforeend','<button onclick="activityPicker()">Zmień aktywność</button>')
+ if(manual)top.insertAdjacentHTML('afterend','<section class="box fitStack">'+manual+'</section>')
+}
+function editSession(id){
+ const [date,n,w]=db.sessions[id]
+ if(w?.manual)return record(w.d,id,date)
+ popup('Popraw trening',`<form id=sessionEdit class=fitStack>
+ <label class=fitStack>Data treningu<input type=date required name=dt value="${date}" max="${today()}"></label>
+ ${w?.guided?'<small>Zachowasz wszystkie zapisane serie. Powiązane kalorie popraw osobno w Energii z treningów.</small>':field('sets','Liczba serii',n,1,1000)}
+ <button class=on>Zapisz zmiany</button></form>`)
+ document.getElementById('sessionEdit').onsubmit=e=>{
+  e.preventDefault()
+  const f=e.target.elements,dt=f.dt.value
+  if(w?.guided){
+   if(dt!==date&&workoutFor(dt))return alert('Ten dzień ma już trening z seriami. Wybierz inną datę.')
+   w.date=dt;w.until=0
+  }else db.sessions[id][1]=+f.sets.value
+  db.sessions[id][0]=dt
+  save();modal.close();render()
+ }
+}
+function removeCardio(date){
+ if(!confirm('Usunąć zapis cardio z '+dayKey(date)+'?'))return
+ delete db.cardioLog[date];save();render()
+}
+
+function record(source=day,index=-1,date=today()){
+let xs=index<0?db.plan.filter(x=>x.d===source):db.sessions[index][2].items
+popup('Zapisz trening',`<p>Plan na dzień „${days[source]}”. Zaznacz wykonane ćwiczenia i popraw liczbę serii.</p><form id=done>
+ <label class=doneDate>Data treningu<input type=date name=date required max="${today()}" value="${date}"></label>
  <div class=doneList>
  ${xs.map((x,j)=>`<div class=doneRow>
- <label><input type=checkbox name=c${j} checked><span>${data[x.i][0]}</span></label>
- <label>Serie<input type=number min=1 max=100 inputmode=numeric required name=s${j} value=${x.s} aria-label="Serie · ${data[x.i][0]}"></label>
+ <label><input type=checkbox name=c${j} ${x.done===false?"":"checked"}><span>${data[x.i][0]}</span></label>
+ <label>Serie<input type=number min=1 max=100 inputmode=numeric required name=s${j} ${x.done===false?"disabled":""} value=${x.s} aria-label="Serie · ${data[x.i][0]}"></label>
  </div>`).join('')}
  </div><button class=on>Zapisz w postępach</button></form>`)
 done.onchange=e=>{
  if(e.target.type==='checkbox')e.target.closest('.doneRow').querySelector('[type=number]').disabled=!e.target.checked
 }
-done.onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),sets=xs.reduce((s,x,j)=>s+(f.has('c'+j)?+f.get('s'+j):0),0);if(!sets)return alert('Wybierz wykonane ćwiczenia.');if(guidedRow(f.get('date'))>=0&&!confirm('Ten dzień ma już trening zapisany seriami. Dodać kolejny, osobny trening?'))return;db.sessions.push([f.get('date'),sets]);save();modal.close();go(4)}}
+done.onsubmit=e=>{
+ e.preventDefault()
+ const f=new FormData(e.target),dt=f.get('date')
+ const items=xs.map(({i,s},j)=>({i,s:f.has('c'+j)?+f.get('s'+j):+s,done:f.has('c'+j)}))
+ const sets=items.reduce((sum,x)=>sum+(x.done?x.s:0),0)
+ if(!sets)return alert('Wybierz wykonane ćwiczenia.')
+ if(db.sessions.some(([d],j)=>d===dt&&j!==index)&&!confirm('Ten dzień ma już wpis siłowy. Zapisać jako osobny trening?'))return
+ db.sessions[index<0?db.sessions.length:index]=[dt,sets,{manual:true,d:source,items}]
+ if(dt===today()&&!workoutFor()&&index<0)db.dayChoice={date:dt,kind:'logged'}
+ save();modal.close();go(4)
+}}
 let spanDays=30,historyKind='all',historyLimit=10,selectedWeight='',progressRows=[]
 const dayNum=d=>Date.parse(d+'T00:00:00Z')/86400000
 const shortDay=d=>d.slice(8)+'.'+d.slice(5,7)
@@ -237,7 +319,7 @@ function removeProgress(i){
 function progressHistory(){
  const filtered=progressRows.map((x,i)=>({...x,i})).filter(x=>historyKind==='all'||x.kind===historyKind)
  return `<div class="line actions"><h3>Historia wpisów</h3><select aria-label="Rodzaj wpisu" onchange="filterEntries(this.value)">${[['all','Wszystkie'],['weight','Waga'],['sessions','Siłownia'],['runs','Bieganie']].map(([k,t])=>`<option value="${k}" ${k===historyKind?'selected':''}>${t}</option>`).join('')}</select></div>
- ${filtered.slice(0,historyLimit).map(({date,value,kind,id,i})=>`<div class="logItem ${kind}"><div class=logIcon>${icon(kind==='weight'?'scale':kind==='sessions'?'dumbbell':'footprints')}</div><div class=logText>${kind==='sessions'?sessionInfo(id):`<b>${kind==='weight'?kgText(value):value+' min biegu'}</b><small>${dayKey(date)}</small>`}</div>${kind==='weight'?`<button aria-label="Edytuj wagę" onclick="weightEditor('${date}')">${icon('pencil')}</button>`:''}<button aria-label="Usuń wpis" onclick="removeProgress(${i})">${icon('trash-2')}</button></div>`).join('')||'<p>Brak wpisów w wybranym okresie.</p>'}
+ ${filtered.slice(0,historyLimit).map(({date,value,kind,id,i})=>`<div class="logItem ${kind}"><div class=logIcon>${icon(kind==='weight'?'scale':kind==='sessions'?'dumbbell':'footprints')}</div><div class=logText>${kind==='sessions'?sessionInfo(id):`<b>${kind==='weight'?kgText(value):value+' min biegu'}</b><small>${dayKey(date)}</small>`}</div>${kind==='sessions'?`<button aria-label="Edytuj trening" onclick="editSession(${id})">${icon('pencil')}</button>`:kind==='weight'?`<button aria-label="Edytuj wagę" onclick="weightEditor('${date}')">${icon('pencil')}</button>`:''}<button aria-label="Usuń wpis" onclick="removeProgress(${i})">${icon('trash-2')}</button></div>`).join('')||'<p>Brak wpisów w wybranym okresie.</p>'}
  ${filtered.length>historyLimit?'<button onclick="moreEntries()">Pokaż więcej</button>':''}`
 }
 function moreEntries(){historyLimit+=10;refreshEntries()}
@@ -816,16 +898,17 @@ function exerciseSummary(w){
 }
 function sessionInfo(index){
  const [date,n,w]=db.sessions[index]
+ if(w?.manual)return `<details class=report><summary>${dayKey(date)} · ${n} serii</summary>${w.items.filter(x=>x.done).map(x=>'<p>'+data[x.i][0]+' · '+x.s+' serii</p>').join('')}</details>`
  if(!w?.guided)return dayKey(date)+' · '+n+' serii'
  let ended=w.marks.length===stepsOf(w).length
- return `<details class=report><summary>${dayKey(date)} · ${n} serii</summary><p>${ended?(n===w.marks.length?'Trening ukończony':'Zakończono z pominięciami'):'Trening częściowy'} · Rozgrzewka ✓</p>${exerciseSummary(w)}${date===today()?'<button onclick="if(modal.open)modal.close();go(5)">Otwórz dzisiejszy trening</button>':''}</details>`
+ return `<details class=report><summary>${dayKey(date)} · ${n} serii</summary><p>${ended?(n===w.marks.length?'Trening ukończony':'Zakończono z pominięciami'):'Trening częściowy'} · Rozgrzewka ✓</p>${exerciseSummary(w)}${date===today()?'<button onclick="chooseToday(&quot;gym&quot;)">Otwórz dzisiejszy trening</button>':''}</details>`
 }
 function updateStep(action,date,position){
  if(date!==today()){render();return}
  let w=workoutFor(date)
  if(action==='start'){
    if(w)return
-   w=snapshot(date,weekday())
+   w=snapshot(date,dayChoice()?.d??weekday())
    if(!w.items.length)return
    w.preparing=true
    if(db.sessions.some(x=>x[0]===date)&&!confirm('Masz już wpis z dzisiaj. Rozpocząć osobny trening?'))return
@@ -855,13 +938,13 @@ function updateStep(action,date,position){
  syncWorkout(w);render()
 }
 function todayPage(){
- let date=today(),d=weekday(),active=workoutFor(date),w=active||snapshot(date,d),steps=stepsOf(w)
+ let date=today(),d=weekday(),active=workoutFor(date),w=active||snapshot(date,dayChoice()?.d??d),steps=stepsOf(w)
  let pos=w.marks.length,current=steps[pos],n=counted(w)
  const button=(act,txt,cls='')=>`<button class="${cls}" onclick="updateStep('${act}','${date}',${pos})">${txt}</button>`
  const planLink='<button onclick="day=weekday();go(1)">Mój plan</button>'
  const heading=`<div class="line top"><div><h1>Dzi<span>siaj</span></h1><p>${days[d]} · ${new Date().toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})}</p></div><div class="row actions"><button onclick="configure()">${icon('sliders-horizontal')} Ustawienia</button>${planLink}</div></div>`
  let run=''
- if(db.personal?[0,2,4].includes(d):db.runDays?.includes(d)){
+ if(!dayChoice()&&(db.personal?[0,2,4].includes(d):db.runDays?.includes(d))){
    const mins=db.runs.filter(([dt])=>dt===date).reduce((a,x)=>a+x[1],0)
    run=`<section class="box todayRun"><h2>${mins?'Bieg zapisany · '+mins+' min':'Opcjonalny bieg'}</h2>${mins?'<button onclick="go(4)">Zobacz postępy</button>':`<p>${d===0?'20–30':'15–25'} minut w tempie pozwalającym rozmawiać. Jeśli czujesz zmęczenie, odpocznij.</p><button class=on onclick="burnEditor({sport:1,min:20})">Dodaj bieg</button>`}</section>`
  }
@@ -885,7 +968,7 @@ function todayPage(){
  app.innerHTML=heading+`<div class="split guided"><section class="box stepCard"><div class=line><b>Wykonane serie</b><strong>${n} / ${steps.length}</strong></div><progress max="${steps.length}" value="${n}"></progress>${card}</section><section class="box"><details class=orderList ${active||window.innerWidth>850?'open':''}><summary>Kolejność ćwiczeń · ${w.items.length}</summary><p>${active?'Każda zaliczona seria zapisuje się na tym urządzeniu.':'Możesz też zapisać cały trening ręcznie w zakładce Mój plan.'}</p>${exerciseSummary(w)}</details></section></div>`+run
 }
 function dailySummary(date,d){
- if(db.cardioMode)return cardioBrief()
+ if(cardioNow())return cardioBrief()
  const w=workoutFor(date)||snapshot(date,d)
  const run=db.personal?[0,2,4].includes(d):db.runDays?.includes(d)
  const running=db.runs.filter(([dt])=>dt===date).reduce((sum,x)=>sum+x[1],0)
@@ -1593,14 +1676,14 @@ function switchCardio(on){
  pauseCardio()
  if(db.setupPending){db.setupPending=false;db.avoid=[]}
  cardioPreview=false
- db.cardioMode=on
+ delete db.dayChoice;db.cardioMode=on
  localStorage.formaCheckDate=today()
  save();go(on?5:1)
 }
 function cardioBrief(){
  if(db.cardioLog?.[today()])return '<h3>Cardio ukończone ✓</h3>'
  if(db.cardioActive?.date===today())return '<h3>Cardio w rytmie · trening w toku</h3>'
- if(![0,2,4].includes(weekday()))return '<h3>Dzień regeneracji</h3><p>Odpoczynek lub spokojny spacer 15–30 min.</p>'
+ if(dayChoice()?.kind!=='cardio'&&![0,2,4].includes(weekday()))return '<h3>Dzień regeneracji</h3><p>Odpoczynek lub spokojny spacer 15–30 min.</p>'
  return `<h3>${cardioDays[cardioDay()][1]}</h3><p>Cardio w rytmie · ${cardioMin(cardioLevel())} min</p>`
 }
 function cardioSteps({day,level}){
@@ -1621,7 +1704,7 @@ function cardioToday(){
   return
  }
  if(!session||session.date!==today()){
-  const planned=[0,2,4].includes(weekday())
+  const planned=dayChoice()?.kind==='cardio'||[0,2,4].includes(weekday())
   app.innerHTML=header+`<section class="box fitStack cardioHero">${cardioBrief()}
   <small>Bez skoków · bez sprzętu · zachowaj tempo rozmowy</small>
 
@@ -1707,7 +1790,7 @@ window.addEventListener('pagehide',()=>{if(!newerTab)pauseCardio()})
 function cardioHistory(start,end){
  const rows=cardioLog().filter(([date])=>date>=start&&date<=end)
  if(!rows.length)return ''
- return `<section class="box fitStack"><h3>Cardio w rytmie · ${rows.reduce((n,[,x])=>n+x.min,0)} min</h3>${rows.map(([d,x])=>`<div class=fitRow><b>${dayKey(d)}</b><span>${cardioDays[x.day][1]} · ${x.min} min</span></div>`).join('')}</section>`
+ return `<section class="box fitStack"><h3>Cardio w rytmie · ${rows.reduce((n,[,x])=>n+x.min,0)} min</h3>${rows.map(([d,x])=>`<div class=fitRow><b>${dayKey(d)}</b><span>${cardioDays[x.day][1]} · ${x.min} min</span><button onclick="removeCardio('${d}')">Usuń</button></div>`).join('')}</section>`
 }
 
 pauseCardio()
