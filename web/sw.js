@@ -1,6 +1,6 @@
-const CACHE='forma-shell-v18'
+const CACHE='forma-shell-v19'
 const base=new URL(self.registration.scope).pathname
-const core=['/','/app.js','/install.js','/icons.js','/zxing.js','/layout.css','/nutrition.css','/font.ttf','/manifest.webmanifest','/forma-180.png','/forma-192.png','/forma-512.png'].map(path=>base+path.slice(1))
+const core=['/','/app.js','/install.js','/icons.js','/zxing.js','/layout.css','/nutrition.css','/cardio.png','/font.ttf','/manifest.webmanifest','/forma-180.png','/forma-192.png','/forma-512.png'].map(path=>base+path.slice(1))
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(core.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('forma-shell-')&&k!==CACHE).map(k=>caches.delete(k))))])))
 self.addEventListener('fetch',event=>{

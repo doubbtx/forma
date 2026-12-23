@@ -27,10 +27,10 @@ let newerTab=false,page=5,g=1,q='',day=(new Date().getDay()+6)%7,timer
 function msg(t){toast.innerText=t;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,2400)}
 function go(n){if(n!==5)pauseCardio();cardioPreview=false;selectedPart='';page=n;q='';g=n===3?0:1;render();scrollTo(0,0)}
 function render(){
-tabs.innerHTML=[[5,'Dzisiaj','sun'],[0,'Atlas','dumbbell'],[1,'Mój plan','calendar-days'],[2,'Odżywianie','apple'],[4,'Postępy','chart-no-axes-combined']].map(([id,title,symbol])=>`<button class="${page===id?'active':''}" onclick="go(${id})">${icon(symbol)}${title}</button>`).join('')
+tabs.innerHTML=[[5,'Dzisiaj','sun'],[0,'Atlas','dumbbell'],[1,'Mój plan','calendar-days'],[6,'Dodaj','plus'],[2,'Odżywianie','apple'],[4,'Postępy','chart-no-axes-combined']].map(([id,title,symbol])=>`<button aria-label="${title}" class="${id===6?'quickPlus':id===0?(page===0?'atlasTab active':'atlasTab'):page===id?'active':''}" onclick="${id===6?'quickAdd()':'go('+id+')'}">${icon(symbol)}${title}</button>`).join('')
 fav.innerHTML=icon('heart');fav.classList.toggle('liked',page===3)
 if(db.flexKcal&&db.dailyGoals[today()]!==dailyEnergy().goal){snapshotEnergy();save()}
-if(page===5){if(app.dataset)app.dataset.workDate=today();dayScreen();if(!cardioNow()||!db.cardioActive?.until)app.insertAdjacentHTML("beforeend",dashboard()+burnPanel());tickBreak()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
+if(page===5){if(app.dataset)app.dataset.workDate=today();dayScreen();homePanels();tickBreak()}else if(page===4)stats();else if(page===1)plan();else if(page===2)food();else{
 app.innerHTML=`<div class="top line"><div><h1>${page?'Ulubione':'Atlas'} <span>ćwiczeń${page?'':' '}</span></h1><p>Wybierz partię mięśniową i dodaj ćwiczenia do swojego planu.</p></div><label>${icon('search')}<input type=search placeholder="Szukaj ćwiczenia..." oninput="q=this.value;selectedPart='';g=0;list()"></label></div><div class="row filters" id=filters></div><div id=results></div><footer>Zdjęcia ćwiczeń · <a href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a></footer>`.replace('Ulubione <span>ćwiczeń','Ulubione <span>ćwiczenia');list()}
 icons()}
 function muscleArt(j){
@@ -353,9 +353,183 @@ const recipes=[
 let log,remaining,offset=0,veggie=!!db.veggie,choices=[]
 const macros=x=>`B ${x[2]??'–'} g · T ${x[3]??'–'} g · W ${x[4]??'–'} g`,
 nutrients=items=>[1,2,3,4].map(j=>items.reduce((s,[i,g])=>s+products[i][j]*g/100,0)).map((v,i)=>i?round(v*10)/10:round(v))
-function add(row,i){
+const mealNames=['Śniadanie','Obiad','Kolacja','Przekąski']
+const mealIcons=['sunrise','utensils','moon','apple']
+let mealSlot,slotDay
+function currentSlot(){
+ if(slotDay!==today()){
+  slotDay=today()
+  const h=new Date().getHours()
+  mealSlot=h<11?0:h<17?1:h<22?2:3
+ }
+ return mealSlot
+}
+function mealPicker(slot=currentSlot()){
+ return `<label class="mealPicker">Posiłek<select name=slot>${mealNames.map((name,i)=>`<option value="${i}" ${slot===i?'selected':''}>${name}</option>`).join('')}</select></label>`
+}
+function openFood(slot=currentSlot()){
+ if(modal.open)modal.close()
+ currentSlot();mealSlot=slot
+ go(2);document.getElementById('foodSearch').openMenu('')
+}
+function stamp(row,slot=currentSlot()){
+ const copy=row.slice(0,5)
+ copy[5]={...row[5],slot}
+ return copy
+}
+function mealGroups(){
+ return [...mealNames,'Bez kategorii'].map((name,k)=>{
+  const rows=log.map((x,i)=>({x,i})).filter(({x})=>(x[5]?.slot??4)===k)
+  if(k===4&&!rows.length)return ''
+  return `<section class=mealGroup><div class=fitRow>${icon(mealIcons[k]||'clock')}<b>${name}</b><small>${totals(rows.map(v=>v.x))[0]} kcal</small>
+  ${k<4?`<button aria-label="Dodaj · ${name}" onclick="openFood(${k})">+</button>`:''}</div>
+  ${rows.map(({x,i})=>`<button class=foodEntry onclick="editFood('${today()}',${i})"><span>${esc(x[0])}<small>${macros(x)}</small></span><b>${x[1]} kcal ${icon('pencil')}</b></button>${mealDetails(x)}`).join('')}</section>`
+ }).join('')
+}
+function editFood(date,index){
+ const rows=db.food[dayKey(date)],row=rows[index],m=row[5]||{}
+ const grams=m.grams||0,base=grams||m.amount||1
+ popup('Edytuj posiłek',`<form id=editFood class=fitStack><label class=fitStack>Nazwa<input name=title required maxlength=300></label>
+ ${mealPicker(m.slot)}<label class=fitStack>${grams?'Ilość ('+m.unit+')':'Liczba porcji'}<input type=number name=qty min=0.01 step=any required inputmode=decimal value="${base}"></label>
+ <div class=fitPair>${['Kalorie','Białko (g)','Tłuszcze (g)','Węglowodany (g)'].map((t,j)=>field('v'+j,t,row[j+1]??0,0,100000,.01)).join('')}</div>
+ <small>Zmiana ilości przelicza wartości. Możesz je też poprawić ręcznie.</small>
+ <button class=on>Zapisz zmiany</button><button type=button id=deleteFood>Usuń wpis</button></form>`)
+ const f=document.getElementById('editFood'),el=f.elements
+ el.title.value=m.baseName||row[0]
+ el.qty.oninput=()=>{for(let j=0;j<4;j++)el['v'+j].value=round((row[j+1]||0)*+el.qty.value/base*(j?10:1))/(j?10:1)}
+ function finish(){
+  if(db.completeMeals)delete db.completeMeals[date]
+  save();modal.close();render()
+  if(date!==today())dayReport(date)
+ }
+ f.onsubmit=e=>{
+  e.preventDefault()
+  const value=+el.qty.value,meta={...m,baseName:el.title.value.trim(),slot:+el.slot.value}
+  if(!meta.baseName)return
+  if(grams)meta.grams=value
+  else meta.amount=value
+  if(meta.items)meta.portions=m.portions*base/value
+  const name=meta.baseName+(grams?' '+value+' '+m.unit:value===1?'':' × '+value.toLocaleString('pl-PL'))
+  rows[index]=[name,...[0,1,2,3].map(j=>+el['v'+j].value),meta]
+  finish()
+ }
+ f.querySelector('#deleteFood').onclick=()=>{if(confirm('Usunąć ten wpis?')){rows.splice(index,1);finish()}}
+}
+function frequentFoods(){
+ const counts=new Map()
+ for(const rows of Object.values(db.food).reverse())for(const x of rows.slice().reverse()){
+  const key=x[0]+'|'+x[1]
+  const entry=counts.get(key)||{x,count:0}
+  entry.count++;counts.set(key,entry)
+ }
+ return [...counts.values()].sort((a,b)=>b.count-a.count).slice(0,5)
+}
+function repeatFood(j){add(frequentFoods()[j].x)}
+function quickShelf(){
+ const frequent=frequentFoods()
+ return `<div class=fitRow><button onclick="bundleBox()">${icon('layers')} Zestawy · ${db.bundles?.length||0}</button><button onclick="dinnerBox()">${icon('moon')} Dobierz kolację</button></div>
+ ${frequent.length?`<details class=frequent><summary>Często wybierane · dodaj jednym kliknięciem</summary>${frequent.map(({x,count},j)=>`<button class=foodEntry onclick="repeatFood(${j})"><span>${esc(x[0])}<small>${x[1]} kcal · użyto ${count} razy</small></span><b>+</b></button>`).join('')}</details>`:''}`
+}
+function bundleBox(){
+ const sets=db.bundles||[],sources=Object.keys(db.food).filter(k=>db.food[k].length).reverse()
+ popup('Moje zestawy',`<div class=fitStack>${mealPicker()}
+ ${sets.map(({name,rows},i)=>`<details><summary>${esc(name)} · ${totals(rows)[0]} kcal</summary><p>${rows.map(x=>esc(x[0])).join(' · ')}</p><div class=fitRow><button class=on onclick="useBundle(${i})">Dodaj cały zestaw</button><button onclick="if(confirm('Usunąć zestaw?')){db.bundles.splice(${i},1);save();render();bundleBox()}">Usuń</button></div></details>`).join('')}
+ <h3>Nowy zestaw</h3>${sources.length?`<small>Wybierz zapisane pozycje z jednego dnia.</small><form class=fitStack id=bundleEdit><input name=title required maxlength=65 placeholder="Np. Śniadanie do pracy"><select name=source aria-label="Dzień">${sources.map((d,i)=>`<option value="${i}" ${d===dayKey(today())?'selected':''}>${esc(d)}</option>`).join('')}</select><div></div><button class=on>Zapisz zestaw</button></form>`:'<p>Najpierw dodaj składniki do dziennika.</p>'}</div>`)
+ if(!sources.length)return
+ const f=document.getElementById('bundleEdit'),source=f.elements.source,rows=()=>db.food[sources[source.value]]
+ source.onchange=()=>f.querySelector('div').innerHTML=rows().map((x,i)=>`<label class=fitCheck><input type=checkbox value=${i}><span>${esc(x[0])} · ${x[1]} kcal</span></label>`).join('')
+ source.onchange()
+ f.onsubmit=e=>{
+  e.preventDefault()
+  const chosen=[...f.querySelectorAll('input:checked')].map(c=>rows()[c.value]),name=f.elements.title.value.trim()
+  if(!chosen.length||!name)return alert('Podaj nazwę i wybierz składniki.')
+  ;(db.bundles??=[]).push({name,rows:chosen})
+  save();render();bundleBox()
+ }
+}
+function useBundle(i){
+ const slot=+modal.querySelector('[name=slot]').value
+ snapshotEnergy();(db.food[dayKey(today())]??=[]).push(...db.bundles[i].rows.map(x=>stamp(x,slot)))
+ save();modal.close();render();msg('Dodano zestaw · '+mealNames[slot])
+}
+const evening=[
+ ['Skyr z bananem i płatkami',[[16,180],[18,100],[17,40],[20,12]],'Pokrój banana i wymieszaj ze skyrem, płatkami i masłem orzechowym.'],
+ ['Twaróg z warzywami',[[14,150],[29,40],[13,100],[9,100],[12,70]],'Rozgnieć twaróg z jogurtem. Dodaj warzywa i podaj z chlebem.'],
+ ['Grzanki z jajkiem i awokado',[[12,80],[11,100],[22,50],[13,100]],'Ugotuj jajka. Ułóż na grzankach z awokado i pomidorem.'],
+ ['Sałatka z tofu i ciecierzycą',[[10,120],[23,100],[13,120],[9,80],[2,5]],'Zrumień tofu na oliwie i wymieszaj z warzywami i ciecierzycą.'],
+ ['Kurczak na żytnim pieczywie',[[0,140],[12,90],[29,30],[9,60],[13,70]],'Upiecz kurczaka do pełnego ścięcia. Pokrój i podaj na chlebie z jogurtem i warzywami.']
+]
+function dinnerBox(){
+ const goal=macroTargets(dailyEnergy().goal),used=totals(db.food[dayKey(today())]||[])
+ const left=goal.map((v,i)=>Math.max(0,round(v-used[i])))
+ const ideas=evening.filter(eligibleMeal).map(([name,items,recipe])=>{
+  let best
+  for(let f=.5;f<=1.75;f+=.125){
+   const qty=items.map(([i,g])=>[i,round(g*f)]),v=nutrients(qty)
+   const score=v.reduce((s,n,i)=>s+(i?1:2)*Math.abs(n-left[i])/Math.max(left[i],goal[i]*.05),0)+(v[0]>left[0]?10:0)
+   if(!best||best.score>score)best={score,meal:[name,qty,recipe],v}
+  }
+  return best
+ }).sort((a,b)=>a.score-b.score).slice(0,3)
+ popup('Kolacja na dziś',`<div class=fitStack><small>Pozostało · ${left[0]} kcal · ${macros(['',...left])}</small>
+ ${ideas.map(({meal,v},i)=>`<button class=foodEntry data-evening=${i}><span>${meal[0]}<small>${macros(['',...v])}${v[0]>left[0]?' · ponad cel':''}</small></span><b>${v[0]} kcal</b></button>`).join('')||'Brak dań przy obecnych wykluczeniach.'}
+ <small>Porcje są orientacyjne. Dotknij dania, aby dopasować składniki.</small></div>`)
+ modal.querySelectorAll('[data-evening]').forEach(b=>b.onclick=()=>{editLunch(ideas[+b.dataset.evening].meal,-1,2)})
+}
+function quickAdd(){
+ if(db.cardioActive?.until){pauseCardio();render()}
+ popup('Szybkie dodawanie',`<div class="fitPair quickGrid">${[['utensils','Posiłek','openFood()'],['scan-line','Skanuj kod','scanBox(true)'],['layers','Zestaw','bundleBox()'],['moon','Kolacja','dinnerBox()'],['dumbbell','Trening','activityPicker()'],['flame','Spalone kcal','burnEditor()'],['scale','Waga','weightEditor()'],['shopping-cart','Zakupy','shopping()']].map(([i,n,fn])=>`<button onclick="${fn}">${icon(i)}${n}</button>`).join('')}</div>`)
+ icons()
+}
+function customize(){
+ popup('Mój ekran',`<form id=customHome class=fitStack><label class=fitStack>Jak się do Ciebie zwracać?<input name=nickname placeholder="Twoje imię" maxlength=26></label>
+ ${[['balance','Bilans kalorii i makro'],['weight','Waga i regeneracja'],['burn','Energia z treningów'],['motion','Animacja na powitanie']].map(([k,t])=>`<label class=fitCheck><input name="${k}" type=checkbox ${db.home?.[k]===false?'':'checked'}>${t}</label>`).join('')}
+ <label class=fitStack>Na górze ekranu<select name=first><option value=training>Trening</option><option value=nutrition ${db.home?.first==='nutrition'?'selected':''}>Bilans i waga</option></select></label><button class=on>Zapisz układ</button></form>`)
+ const f=document.getElementById('customHome')
+ f.elements.nickname.value=db.home?.nickname||''
+ f.onsubmit=e=>{
+  e.preventDefault()
+  db.home={nickname:f.elements.nickname.value.trim(),first:f.elements.first.value}
+  for(const c of f.querySelectorAll('[type=checkbox]'))db.home[c.name]=c.checked
+  save();modal.close();render()
+ }
+}
+function homePanels(){
+ const home=db.home||{},top=app.querySelector('.top')
+ if(!top)return
+ const tools=top.querySelector('.actions')||top
+ tools.insertAdjacentHTML('beforeend','<button aria-label="Personalizuj ekran" onclick="customize()">'+icon('settings-2')+' Mój ekran</button>')
+ const title=top.querySelector('h1')
+ if(home.nickname&&title)title.insertAdjacentHTML('beforebegin','<small class=hello>Hej, '+esc(home.nickname)+'!</small>')
+ if(cardioNow()&&db.cardioActive?.until)return
+ const panels=document.createElement('div')
+ panels.innerHTML=dashboard()
+ const grid=panels.firstElementChild
+ if(home.weight===false)grid.lastElementChild.remove()
+ if(home.balance===false)grid.firstElementChild?.remove()
+ if(grid.children.length){
+  if(home.first==='nutrition'&&!document.getElementById('setKg')&&!document.getElementById('cardioPlayer'))top.after(grid)
+  else app.append(grid)
+ }
+ if(home.burn!==false)app.insertAdjacentHTML('beforeend',burnPanel())
+}
+function cardioArt(i){
+ return i<0?'':`<div class=cardioArt role=img aria-label="${cardioMoves[i][0]}" style="background-position:${i%5*25}% ${i<5?0:100}%"></div>`
+}
+function foodPhoto(button,url){
+ if(typeof url!=='string'||!/^https:\/\/images\.openfoodfacts\.org\/images\/products\//.test(url))return
+ const image=document.createElement('img')
+ image.alt='';image.referrerPolicy='no-referrer'
+ image.onerror=()=>image.remove()
+ image.src=url
+ button.prepend(image)
+}
+
+function add(row,i,slot=currentSlot()){
+ row=stamp(row,slot)
+ if(i!=null&&row[5].grams)(db.lastGrams??={})[i]=row[5].grams
 if(i!=null)db.recentFoods=[i,...(db.recentFoods||[]).filter(j=>j!==i)].slice(0,6)
-snapshotEnergy();(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano do dziennika')}
+snapshotEnergy();(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano · '+mealNames[slot])}
 const activityLevels=[
  ['Siedząca',1.2,'Większość dnia siedzisz, mało chodzisz i rzadko ćwiczysz.'],
  ['Lekka',1.375,'Pracujesz głównie na siedząco i regularnie spacerujesz lub robisz 1–3 lekkie treningi w tygodniu.'],
@@ -595,6 +769,69 @@ const foodChains=[
   ["Hot Wings 15 sztuk", 1536, 96, 101, 67.2]
  ]}
 ]
+foodChains.push({"name": "Burger King", "aliases": "burger king bk", "source": "USDA · USA · szacunek", "date": "2018", "url": "https://fdc.nal.usda.gov/download-datasets/", "items": [["Hamburger · 99 g", 258.0, 14.7, 10.4, 26.5],
+  ["Cheeseburger · 133 g", 380.0, 19.4, 19.7, 31.5],
+  ["Premium Fish Sandwich · 220 g", 572.0, 22.6, 27.4, 58.7],
+  ["Original Chicken Sandwich · 199 g", 569.0, 24.2, 29.2, 52.2],
+  ["Double Cheeseburger · 162 g", 457.0, 27.3, 26.1, 28.2],
+  ["Whopper · 291 g", 678.0, 31.3, 37.4, 54.0],
+  ["Whopper z serem · 316 g", 790.0, 35.4, 48.4, 52.8],
+  ["Double Whopper · 374 g", 942.0, 52.1, 58.6, 51.4],
+  ["Double Whopper z serem · 399 g", 1061.0, 57.7, 68.1, 53.9]]},
+{"name": "Subway", "aliases": "subway sub", "source": "USDA · USA · szacunek", "date": "2018", "url": "https://fdc.nal.usda.gov/download-datasets/", "items": [["Subway Club · 15 cm · 207 g", 302.0, 22.1, 5.0, 42.1],
+  ["Steak & Cheese · 15 cm · 201 g", 368.0, 24.7, 10.7, 43.2],
+  ["B.L.T. · 15 cm · 148 g", 303.0, 14.9, 9.5, 39.5],
+  ["Pieczony kurczak · 15 cm · 198 g", 311.0, 21.5, 6.2, 42.3],
+  ["Cold Cut · 15 cm · 196 g", 419.0, 20.6, 19.7, 40.0],
+  ["Tuńczyk · 15 cm · 237 g", 524.0, 29.2, 28.5, 37.8],
+  ["Chicken Teriyaki · 15 cm · 228 g", 353.0, 24.9, 5.4, 51.4],
+  ["Meatball Marinara · 15 cm · 209 g", 458.0, 20.4, 17.7, 54.4],
+  ["Indyk · 15 cm · 184 g", 270.0, 16.8, 4.3, 41.3],
+  ["Black Forest Ham · 15 cm · 184 g", 278.0, 16.8, 4.7, 42.2],
+  ["Roast Beef · 15 cm · 190 g", 294.0, 23.1, 5.2, 38.6]]},
+{"name": "Pizza Hut", "aliases": "pizza hut pizzahut", "source": "Pizza Hut Polska · 100 g", "grams": true, "date": "11.2026", "url": "https://amrestcdn.azureedge.net/ph-web-ordering/Pizza_Hut_PL/2026/blackfriday/ZDJ%C4%98CIA%20PRODUKTOWE/WWW/PH%20ALERGENY_WARTOSCI%20OD%C5%BBYWCZE%20CORE%202026_03.111.pdf", "items": [["Pizza Pepperoni · SF średnia", 304.0, 14.0, 11.0, 36.5],
+  ["Pizza Margherita · SF średnia", 277.0, 15.0, 9.0, 33.1],
+  ["Pizza Hawajska · SF średnia", 266.0, 13.0, 7.0, 35.4],
+  ["Pizza Supreme! · SF średnia", 264.0, 14.0, 10.0, 27.9],
+  ["Pizza Super Supreme · SF średnia", 263.0, 14.0, 10.0, 28.4],
+  ["Pizza Hot Pepperoni · SF średnia", 289.0, 14.0, 10.0, 34.2],
+  ["Pizza Mięsna · SF średnia", 293.0, 16.0, 12.0, 29.7],
+  ["Pizza Europejska · SF średnia", 265.0, 13.0, 8.0, 34.1],
+  ["Pizza Farmerska · SF średnia", 252.0, 13.0, 8.0, 32.1],
+  ["Pizza Teksas · SF średnia", 272.0, 15.0, 8.0, 34.7],
+  ["Pizza Carbonara · SF średnia", 274.0, 12.0, 11.0, 30.0],
+  ["Pizza Capricciosa · SF średnia", 248.0, 12.0, 7.0, 32.3],
+  ["Pizza Classica · SF średnia", 292.0, 17.0, 13.0, 28.1],
+  ["Pizza Prosciutto e rucola · SF średnia", 269.0, 13.0, 8.0, 36.6],
+  ["Pizza Vege Mania · SF średnia", 225.0, 11.0, 6.0, 31.4],
+  ["Pizza Kurczak! · SF średnia", 275.0, 15.0, 8.0, 35.4],
+  ["Pizza Kebab · SF średnia", 312.0, 14.0, 15.0, 30.6],
+  ["Pizza Sweet pepperoni · SF średnia", 350.0, 12.0, 16.0, 31.2],
+  ["Pizza Ostry kurczak · SF średnia", 291.0, 13.0, 14.0, 26.6],
+  ["Pizza Serowa · SF średnia", 352.0, 14.0, 17.0, 35.1],
+  ["Pizza Z pieczarkami · SF średnia", 282.0, 16.0, 8.0, 34.1],
+  ["Pizza Z szynka · SF średnia", 300.0, 13.0, 10.0, 38.3],
+  ["Pizza Z kurczakiem · SF średnia", 305.0, 15.0, 10.0, 37.3],
+  ["Pizza Z boczkiem · SF średnia", 335.0, 12.0, 13.0, 42.0],
+  ["Pizza Vege Classica · SF średnia", 270.0, 9.0, 7.0, 42.6],
+  ["Pizza Chicken Meet Bacon · SF średnia", 239.0, 11.0, 9.0, 29.3]]},
+{"name": "Żabka", "aliases": "zabka zabki zabce", "source": "Open Food Facts · 100 g", "grams": true, "url": "https://world.openfoodfacts.org/", "date": "ODbL", "items": [["kurczaker", 214.0, 14.0, 7.9, 21.0],
+  ["Wołowiner", 234.0, 14.0, 8.9, 24.0],
+  ["meksykaner", 242.0, 12.0, 9.7, 26.0],
+  ["Bajgiel z salami", 329.0, 9.7, 21.0, 24.0],
+  ["Mieszanka warzyw z serem białym typu środziemnomorskiego", 112.0, 4.0, 9.1, 2.6],
+  ["Bao Burger", 184.0, 10.0, 4.4, 25.0],
+  ["Kanapka Cezar", 258.0, 13.0, 13.0, 24.0],
+  ["Szynka & jajko", 132.4, 3.3, 4.9, 12.0],
+  ["Pizza Quattro Formaggi", 258.0, 13.0, 9.6, 29.0],
+  ["falafel rollo", 264.0, 5.8, 15.0, 23.0],
+  ["Kurczak, Makaron Orzo", 162.0, 7.9, 12.0, 5.2],
+  ["Pyzy Z Mięsem", 174.0, 3.3, 8.6, 21.0],
+  ["Panini z serem cheddar", 369.0, 12.0, 23.0, 28.0],
+  ["Wegger", 287.0, 8.6, 13.0, 31.0],
+  ["Pizza Margherita", 246.0, 11.7, 8.1, 30.7],
+  ["Burger Po Zbóju", 276.9, 12.0, 15.1, 25.9],
+  ["Ciastka Kruche", 481.0, 10.2, 30.0, 42.0]], "photos": {"kurczaker": "https://images.openfoodfacts.org/images/products/205/000/055/4995/front_pl.14.200.jpg", "meksykaner": "https://images.openfoodfacts.org/images/products/205/000/064/5372/front_pl.4.200.jpg", "Bajgiel z salami": "https://images.openfoodfacts.org/images/products/590/311/118/4339/front_en.21.200.jpg", "Mieszanka warzyw z serem białym typu środziemnomorskiego": "https://images.openfoodfacts.org/images/products/590/544/005/2389/front_pl.8.200.jpg", "Bao Burger": "https://images.openfoodfacts.org/images/products/590/830/891/1019/front_pl.3.200.jpg", "Kanapka Cezar": "https://images.openfoodfacts.org/images/products/858/602/010/0064/front_pl.5.200.jpg", "Szynka & jajko": "https://images.openfoodfacts.org/images/products/00228978/front_pl.4.200.jpg", "Pizza Quattro Formaggi": "https://images.openfoodfacts.org/images/products/400/208/434/5813/front_pl.3.200.jpg", "falafel rollo": "https://images.openfoodfacts.org/images/products/590/373/886/6274/front_pl.4.200.jpg", "Pizza Margherita": "https://images.openfoodfacts.org/images/products/400/208/492/4391/front_tr.4.200.jpg", "Burger Po Zbóju": "https://images.openfoodfacts.org/images/products/590/096/210/0808/front_pl.3.200.jpg"}})
 const restaurantFoods=foodChains.flatMap(chain=>chain.items.map(row=>({chain,row})))
 const foodWords=s=>norm(s).replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim()
 function menuMatches(q){
@@ -605,17 +842,18 @@ function menuMatches(q){
  }).sort((a,b)=>foodMatch(b.row[0],q)-foodMatch(a.row[0],q))
 }
 function restaurantPortion({chain,row}){
- popup('Twoja porcja',`<div class=fitStack><small>${chain.name} · Polska</small><h3>${esc(row[0])}</h3>
- <small>1 porcja · ${row[1]} kcal · ${macros(row)}</small>
- <form id=menuServing class=fitStack><label class=fitStack>Liczba porcji<input type=number name=count min=0.01 max=50 step=any required inputmode=decimal value=1></label>
- <div class=fitRow>${[.25,.5,1,2].map((x,i)=>`<button type=button data-count="${x}">${['¼','½','1','2'][i]}</button>`).join('')}</div>
+ const gram=chain.grams,baseName=chain.name+' · '+row[0]
+ popup('Twoja porcja',`<div class=fitStack><small>${chain.name} · ${chain.source||'Polska'}</small><h3>${esc(row[0])}</h3>
+ <small>${gram?'100 g':'1 porcja'} · ${row[1]} kcal · ${macros(row)}</small>
+ <form id=menuServing class=fitStack>${mealPicker()}<label class=fitStack>${gram?'Ilość (g)':'Liczba porcji'}<input type=number name=count min=0.01 max="${gram?5000:50}" step=any required inputmode=decimal value="${gram?100:1}"></label>
+ <div class=fitRow>${(gram?[50,100,150,200]:[.25,.5,1,2]).map((x,i)=>`<button type=button data-count="${x}">${gram?x+' g':['¼','½','1','2'][i]}</button>`).join('')}</div>
  <div class=fitPanel aria-live=polite></div><button class=on>Dodaj do dziennika</button></form>
- <small>Dodatki i napój wpisz osobno. Receptura może się zmienić. <a target=_blank rel=noopener href="${chain.url}">Tabela producenta · ${chain.date}</a></small></div>`)
+ <small>Dodatki i napój wpisz osobno. Receptura może się zmienić. <a target=_blank rel=noopener href="${chain.url}">${chain.source||'Tabela producenta'} · ${chain.date}</a></small></div>`)
  const form=document.getElementById('menuServing'),count=form.elements.count
  function update(){
-  const n=+count.value,valid=count.validity.valid
-  const entry=[chain.name+' · '+row[0]+' × '+n.toLocaleString('pl-PL'),...row.slice(1).map((v,i)=>i?round(v*n*10)/10:round(v*n))]
-  form.querySelectorAll('[data-count]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.count===n))
+  const n=+count.value/(gram?100:1),valid=count.validity.valid
+  const entry=[baseName+(gram?' '+count.value+' g':' × '+n.toLocaleString('pl-PL')),...row.slice(1).map((v,i)=>i?round(v*n*10)/10:round(v*n))]
+  form.querySelectorAll('[data-count]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.count===+count.value))
   form.querySelector('.fitPanel').innerHTML=valid?'<strong>'+entry[1]+' kcal</strong><small>'+macros(entry)+'</small>':'Sprawdź liczbę porcji.'
   form.querySelector('.on').disabled=!valid
   return valid?entry:null
@@ -627,15 +865,17 @@ function restaurantPortion({chain,row}){
   const entry=update()
   if(!entry||!modal.open)return
   db.recentMeals=[row[0],...(db.recentMeals||[]).filter(n=>n!==row[0])].slice(0,4)
-  modal.close();add(entry)
+  entry[5]=gram?{baseName,grams:+count.value,unit:'g'}:{baseName,amount:+count.value}
+  modal.close();add(entry,null,+form.elements.slot.value)
  }
  update()
 }
 function readyFoodBox(){
  return `<section class="box fitStack" id=readyFood>
- <div class=fitRow><h3>Gotowe dania i produkty</h3><small>${restaurantFoods.length} pozycji z menu w Polsce</small></div>
+ <div class=fitRow><h3>Gotowe dania i produkty</h3><small>${restaurantFoods.length} pozycji · 6 marek</small></div>
+ ${mealPicker()}
  <form id=foodSearch><input type=search aria-label="Nazwa dania lub produktu" placeholder="Np. Drwal, Twister, skyr…" maxlength=90 required><button class=on>Szukaj</button></form>
- <div class=fitRow>${['Drwal','McDonald’s','KFC','Frytki'].map(n=>`<button type=button>${n}</button>`).join('')}</div>
+ <div class=fitRow>${['Drwal','McDonald’s','KFC','Burger King','Pizza Hut','Subway','Żabka'].map(n=>`<button type=button>${n}</button>`).join('')}</div>
  <div id=localMenu></div><div id=onlineMenu aria-live=polite></div>
  <small>Po wpisaniu 3 znaków i krótkiej pauzie wyszukujemy też w <a href="https://world.openfoodfacts.org/" target=_blank rel=noopener>Open Food Facts</a> (ODbL). Najpierw szukamy w Polsce. Liczą się nazwa, kompletność danych i liczba skanów. Porównaj z etykietą.</small></section>`
 }
@@ -651,7 +891,7 @@ function onlineFood(p){
  const errors=(p.data_quality_errors_tags||[]).some(tag=>/energy|nutrition|nutriment/.test(tag))
  const title=name.slice(0,130)
  const display=title+(brand&&!foodWords(title).includes(foodWords(brand))?' · '+brand:'')
- return {code,row:[display,...values],pack,name:title,brand,pl:!!(p.countries_tags||p.countries||[]).includes('en:poland'),
+ return {code,image:p.image_front_small_url||p.image_small_url,row:[display,...values],pack,name:title,brand,pl:!!(p.countries_tags||p.countries||[]).includes('en:poland'),
   scans:Math.max(0,Number(p.unique_scans_n)||0),complete:Math.min(1,Number(p.completeness)||0),warning:suspect||errors}
 }
 function foodMatch(name,q){
@@ -694,9 +934,10 @@ function bindFoodSearch(){
  function productButton(item,select,withCode=false){
   const {row,chain,pack,pl,scans,warning}=item,b=document.createElement('button')
   b.type='button';b.className='menuResult'
-  const basis=chain?chain.name+' · 1 porcja':'100 '+pack.unit+(pack.size?' · opak. '+pack.size+' '+pack.unit:'')+(pl?' · PL':'')
-  const note=chain?'Tabela producenta':warning?'Sprawdź dane na etykiecie':scans?'Unikalne skany · '+scans.toLocaleString('pl-PL'):''
+  const basis=chain?chain.name+(chain.grams?' · 100 g':' · 1 porcja'):'100 '+pack.unit+(pack.size?' · opak. '+pack.size+' '+pack.unit:'')+(pl?' · PL':'')
+  const note=chain?chain.source||'Tabela producenta':warning?'Sprawdź dane na etykiecie':scans?'Unikalne skany · '+scans.toLocaleString('pl-PL'):''
   b.innerHTML=`<span>${esc(row[0])}<small>${basis}</small>${note?'<small class="'+(warning?'checkFood':chain?'menuSource':'')+'">'+note+'</small>':''}${withCode?'<small>Kod '+item.code+'</small>':''}</span><strong>${row[1]} kcal</strong>`
+  foodPhoto(b,item.image||chain?.photos?.[row[0]])
   b.onclick=()=>select(item)
   return b
  }
@@ -751,6 +992,7 @@ function bindFoodSearch(){
   online.insertAdjacentHTML('afterbegin','<small>Open Food Facts · '+(items.length?'produkty z pełnym makro':'brak pełnych wyników. Spróbuj innej nazwy lub zeskanuj kod.')+'</small>')
 
  }
+ document.querySelector('#readyFood select[name=slot]').onchange=e=>{mealSlot=+e.target.value}
  input.oninput=showLocal
  document.querySelectorAll('#readyFood .fitRow button').forEach(b=>b.onclick=()=>{input.value=b.textContent;showLocal()})
  form.onsubmit=e=>{e.preventDefault();clearTimeout(pending);return search()}
@@ -763,7 +1005,7 @@ function bindFoodSearch(){
   const timeout=setTimeout(()=>controller.abort(),12000)
   online.textContent='Szukam w Open Food Facts…'
   try{
-   const fields='code,product_name,product_name_pl,brands,nutriments,quantity,product_quantity,product_quantity_unit,countries,unique_scans_n,completeness,data_quality_errors_tags'
+   const fields='code,product_name,product_name_pl,brands,nutriments,quantity,product_quantity,product_quantity_unit,countries,unique_scans_n,completeness,data_quality_errors_tags,image_front_small_url,image_small_url'
    const phrase=q.replace(/[^\p{L}\p{N} ]/gu,' ').trim()
    async function load(address,key){
     const response=await fetch(address,{signal:controller.signal})
@@ -797,19 +1039,23 @@ let date=new Date().toLocaleDateString('pl-PL');log=db.food[date]??=[]
 let sums=[1,2,3,4].map(j=>round(log.reduce((s,x)=>s+(x[j]||0),0)*10)/10)
 remaining=dailyEnergy().goal-sums[0]
 app.innerHTML=`<div class="top line"><h1>Moje <span>odżywianie</span></h1><div class="row actions"><button onclick="calculator()">Oblicz cel</button><button class=on onclick="scanBox(true)">${icon('scan-line')} Skanuj kod</button></div></div>
-${readyFoodBox()}<div class="dash"><section class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
+${readyFoodBox()}<section class="box fitStack mealShortcuts">${quickShelf()}</section><div class="dash"><section class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
 ${burnPanel()}<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();resetSmart();db.flexKcal=false;db.goal=+this.goal.value;snapshotEnergy();save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section><section class="box history" id=historyBox>${historyChart()}</section></div>
-${foodTools()}<div class="split diary"><div class="box journal"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>${log.map((x,i)=>`<div class="line entry"><div>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div><button onclick="log.splice(${i},1);save();render()">Usuń</button></div>`).join('')||'<div class=emptyLog>'+icon('utensils')+'<h3>Brak wpisów na dziś</h3><p>Wybierz produkt z bazy lub dodaj własny posiłek.</p><button onclick="scanBox(true)">Skanuj kod</button></div>'}</div>
+${foodTools()}<div class="split diary"><div class="box journal"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>${mealGroups()}</div>
 <div class=box><h3>Baza produktów</h3><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
-<div id=foodShelf>${foodShelf()}</div><form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><button type=button class=wide id=moreFoods hidden onclick="document.getElementById('foodSearch').openMenu(lookup.querySelector('input').value)">Szukaj w menu i online</button><select class=wide id=prod aria-label="Produkt" required onchange="measure()"></select><button type=button class=wide id=starProduct onclick="toggleProduct()"></button>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
+<div id=foodShelf>${foodShelf()}</div><form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><button type=button class=wide id=moreFoods hidden onclick="document.getElementById('foodSearch').openMenu(lookup.querySelector('input').value)">Szukaj w menu i online</button><select class=wide id=prod aria-label="Produkt" required onchange="rememberPortion()"></select><button type=button class=wide id=starProduct onclick="toggleProduct()"></button>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
 <details><summary>Wpisz własny posiłek</summary><form class=fields id=manual><input class=wide name=title placeholder="Nazwa posiłku" required>${field('cal','Kalorie', '',1)}${field('protein','Białko (g)',0,0,1000,.1)}${field('fat','Tłuszcze (g)',0,0,1000,.1)}${field('carb','Węglowodany (g)',0,0,1000,.1)}<button>Dodaj posiłek</button></form></details></div></div>
 <div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook()">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;db.veggie=veggie;save();suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div><footer>Plan i dziennik są zapisane lokalnie w tej przeglądarce.</footer>`
 bindFoodSearch();findProduct('');lookup.elements.grams.oninput=measure
-lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;add([products[i][0]+' '+g+' '+(db.savedFoods[i-startSaved]?.pack?.unit||'g'),...nutrients([[i,g]])],i)}
+lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;add([products[i][0]+' '+g+' '+(db.savedFoods[i-startSaved]?.pack?.unit||'g'),...nutrients([[i,g]]),{baseName:products[i][0],grams:g,unit:foodUnit(i)}],i)}
 manual.onsubmit=e=>{e.preventDefault();let [n,...v]=new FormData(e.target).values();add([n,...v.map(Number)])};suggest()}
 function findProduct(q){
 document.getElementById('moreFoods').hidden=!q.trim()
-prod.innerHTML=products.map(([n],i)=>foodWords(n).includes(foodWords(q))?`<option value="${i}">${esc(n)}</option>`:'').join('');measure()}
+prod.innerHTML=products.map(([n],i)=>foodWords(n).includes(foodWords(q))?`<option value="${i}">${esc(n)}</option>`:'').join('');rememberPortion()}
+function rememberPortion(){
+ lookup.elements.grams.value=db.lastGrams?.[+prod.value]||100
+ measure()
+}
 function measure(){
 const star=document.getElementById('starProduct')
 star.disabled=!prod.value
@@ -846,10 +1092,10 @@ if(!x[5]?.items)return ''
 let {items,portions}=x[5]
 return `<details class=mealDetails><summary>Skład porcji</summary><small>${items.map(([i,g])=>esc(products[i][0])+' · '+(g/portions).toLocaleString('pl-PL',{maximumFractionDigits:2})+' '+foodUnit(i)).join('<br>')}</small></details>`}
 function foodUnit(i){return db.savedFoods[i-startSaved]?.pack?.unit||'g'}
-function editLunch([name,items,recipe,count=1],index=-1){
+function editLunch([name,items,recipe,count=1],index=-1,slot=currentSlot()){
 let draft=items.map(([i,g])=>[i,g])
 popup(esc(name)||'Nowy przepis',`<p>${esc(recipe)}</p><small>Wpisz ilości dla całego dania. Mięso zważ przed obróbką. Wpisz 0, by pominąć składnik.</small>
-<form id=lunchEdit><label>Nazwa<input id=recipeTitle maxlength=90 required></label><div id=lunchItems></div><div class="row"><select aria-label="Dodatkowy składnik" name=extra>${products.map(([n],i)=>`<option value="${i}">${esc(n)}</option>`).join('')}</select><button type=button id=extraBtn>+ Składnik</button></div>
+<form id=lunchEdit>${mealPicker(slot)}<label>Nazwa<input id=recipeTitle maxlength=90 required></label><div id=lunchItems></div><div class="row"><select aria-label="Dodatkowy składnik" name=extra>${products.map(([n],i)=>`<option value="${i}">${esc(n)}</option>`).join('')}</select><button type=button id=extraBtn>+ Składnik</button></div>
 <label>Liczba równych porcji<input name=servings type=number min=1 max=100 value="${count}" required></label>
 <div class=cue id=lunchTotal aria-live=polite></div><button class=on type=submit>Zapisz jedną porcję</button><div class=fitRow><button type=button id=saveMeal>${index<0?'Zapisz przepis':'Aktualizuj przepis'}</button><button type=button id=shopMeal>+ Lista zakupów</button></div></form>`)
 modal.scrollTop=0
@@ -882,7 +1128,7 @@ f.oninput=e=>{let j=e.target.dataset.idx;if(j!==undefined)draft[j][1]=+e.target.
 extraBtn.onclick=()=>{let i=+f.elements.extra.value,j=draft.findIndex(([id])=>id===i)
 if(j<0){j=draft.push([i,0])-1;paint()}
 let input=lunchItems.querySelectorAll('input')[j];input.focus();input.select()}
-f.onsubmit=e=>{e.preventDefault();let x=recalc();if(x&&modal.open){modal.close();add(x)}}
+f.onsubmit=e=>{e.preventDefault();let x=recalc();if(x&&modal.open){modal.close();add(x,null,+f.elements.slot.value)}}
 paint();recalc()}
 function suggest(next=false){
 choices=matchMeals()
@@ -1199,7 +1445,7 @@ function portionPrompt(code,row,pack={size:0,unit:'g'}){
 if(!row[0]||row.length!==5||row.slice(1).some((x,i)=>x===''||!Number.isFinite(x)||x<0||x>(i?100:1000)))return labelForm(code,row,pack)
 let source=scanNote.innerText,unit=pack.unit,spoon=spoonWeight(row[0],unit)
 popup('Twoja porcja',`<h3>${esc(row[0])}</h3><p>${row[1]} kcal / 100 ${unit} · ${macros(row)}</p><small>${source.startsWith('Open')?'Open Food Facts · porównaj z etykietą.':'Zapisana etykieta'}</small>
-<form id=portionForm class=fields>
+<form id=portionForm class=fields><div class=wide>${mealPicker()}</div>
 <label class=wide>Całe opakowanie (${unit})<input name=pack type=number min=0.01 max=100000 step=any inputmode=decimal value="${pack.size||''}" placeholder="Podaj ilość z opakowania"></label>
 <div class="wide sizes">${[.25,.5,.75,1].map((x,i)=>`<button type=button data-size="${x}">${['¼','½','¾','100%'][i]}</button>`).join('')}</div>
 <label>Miara<select name=mode><option value=pack>Opakowanie</option><option value=direct>${unit==='g'?'Gramy':'Mililitry'}</option>${spoon?'<option value=small>Łyżeczka</option><option value=large>Łyżka stołowa</option>':''}</select></label>
@@ -1228,7 +1474,8 @@ changeLabel.onclick=()=>{scanBox();barcodeForm.elements.code.value=code;labelFor
 f.onsubmit=e=>{e.preventDefault();let x=update();if(!modal.open||!x)return
 let rec=db.savedFoods.find(t=>code?t.code===code:t.row===row)
 if(!rec){rec={code,row};db.savedFoods.push(rec);products.push(row)}
-rec.pack={unit,size:+full.value};modal.close();add(x,startSaved+db.savedFoods.indexOf(rec))}}
+rec.pack={unit,size:+full.value};x[5]={baseName:row[0],grams:round(+qty.value*factor()*100)/100,unit}
+modal.close();add(x,startSaved+db.savedFoods.indexOf(rec),+f.elements.slot.value)}}
 db.dailyGoals??={}
 const colors=['#c2f957','#74c9ff','#ffbf69','#c09aff'],titles=['Kalorie','Białko','Tłuszcze','Węglowodany']
 let metric=0,period=7,endDate=today()
@@ -1254,7 +1501,7 @@ return `<div class=line><h3>Historia</h3><div class=row>${[7,30].map(n=>`<button
 <div class="line actions"><small>Wybierz dzień, aby zobaczyć posiłki.</small><input type=date aria-label="Dzień w historii" max="${today()}" value="${endDate}" onchange="if(this.value&&this.validity.valid){endDate=this.value;refreshHistory();dayReport(endDate)}"></div>`}
 function dayReport(iso){
 let date=dayKey(iso),rows=db.food[date]||[],goal=iso===today()?dailyEnergy().goal:db.dailyGoals[iso]||db.goal
-popup('Dziennik · '+date,burnHistory(iso,iso)+(rows.length?rings(totals(rows),goal,rows,date,iso)+(!db.dailyGoals[iso]?'<small>Porównanie z aktualnym celem.</small>':'')+rows.map(x=>`<div class=entry>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}</div>`).join(''):'<p>Brak zapisanych posiłków w tym dniu.</p>'))}
+popup('Dziennik · '+date,burnHistory(iso,iso)+(rows.length?rings(totals(rows),goal,rows,date,iso)+(!db.dailyGoals[iso]?'<small>Porównanie z aktualnym celem.</small>':'')+rows.map((x,i)=>`<div class=entry><small>${mealNames[x[5]?.slot]||'Bez kategorii'}</small><br>${esc(x[0])} · ${x[1]} kcal<br><small>${macros(x)}</small>${mealDetails(x)}<button onclick="editFood('${iso}',${i})">Edytuj</button></div>`).join(''):'<p>Brak zapisanych posiłków w tym dniu.</p>'))}
 const weekday=()=> (new Date().getDay()+6)%7
 const guidedRow=date=>db.sessions.findIndex(x=>x[0]===date&&x[2]?.guided)
 function workoutFor(date=today()){
@@ -1397,6 +1644,7 @@ function checkDay(){
  <button type=button onclick="modal.close()">Pomiń na dziś</button></form>`}
  </div>`)
  modal.scrollTop=0
+ if(db.home?.motion!==false)document.getElementById('dailyCheck').classList.add('riseToday')
  localStorage.formaCheckDate=date
  if(!known)document.getElementById('morningWeight').onsubmit=e=>{
    e.preventDefault()
@@ -1915,7 +2163,7 @@ function dashboard(){
  })
  return `<div class="fitGrid homeFit"><section class="box fitStack"><div class=fitRow><h3>Bilans dnia</h3><strong>${round(Math.abs(goal-sum[0]))} kcal ${sum[0]>goal?'ponad cel':'do celu'}</strong></div>
  ${macroTargets(goal).map((v,i)=>`<div class=fitMeter><small>${titles[i]}</small><progress style="accent-color:${colors[i]}" max="${v}" value="${sum[i]}"></progress><b>${round(sum[i])} / ${v}${i?' g':''}</b></div>`).join('')}
- <div class=fitRow><button class=on onclick="go(2);document.getElementById('foodSearch').openMenu('')">+ Posiłek</button><button onclick="scanBox(true)">${icon('scan-line')} Skanuj</button></div></section>
+ <div class=fitRow><button class=on onclick="openFood()">+ Posiłek</button><button onclick="scanBox(true)">${icon('scan-line')} Skanuj</button></div></section>
  <section class="box fitStack"><div class=fitRow><h3>Masa ciała</h3><button onclick="weightEditor()">+ Pomiar</button></div>
  <strong>${last?kgText(+db.weights[last])+' · '+shortDay(last):'Brak pomiaru'}</strong><small>${weights.length>1?(diff>0?'+':'')+kgText(diff)+' od '+shortDay(weights.at(-2)):'Dwa pomiary pokażą zmianę wagi.'}</small>
  <details open><summary>Regeneracja partii</summary><small>Ostatnia seria na daną partię. Kolor wyróżnia dziś i wczoraj. Oceń gotowość po samopoczuciu.</small>
@@ -1959,7 +2207,7 @@ function foodShelf(){
    if(recent.length===6)break
   }
  }
- const chips=ids=>ids.map(i=>`<button type=button onclick="findProduct('');lookup.querySelector('input').value='';prod.value=${i};measure();lookup.elements.grams.focus();lookup.elements.grams.select()">${esc(products[i][0])}</button>`).join('')
+ const chips=ids=>ids.map(i=>`<button type=button onclick="findProduct('');lookup.querySelector('input').value='';prod.value=${i};rememberPortion();lookup.elements.grams.focus();lookup.elements.grams.select()">${esc(products[i][0])}</button>`).join('')
  return `<details ${db.starFoods.length?'open':''}><summary>Ulubione produkty · ${db.starFoods.length}</summary><div class=fitRow>${chips(db.starFoods)||'<small>Wybierz produkt i kliknij gwiazdkę.</small>'}</div></details>
  ${recent.length?'<details open><summary>Ostatnio używane</summary><div class=fitRow>'+chips(recent)+'</div></details>':''}`
 }
@@ -2043,7 +2291,7 @@ function cardioIntro(){
  </section>
  <section class="box fitStack"><h3>Twój tydzień</h3>
  ${cardioDays.map(([day,name,ids],j)=>`<details class=cardioDay ${j===cardioDay()?'open':''}><summary>${day} · ${name}</summary>
- ${ids.map((i,k)=>`<div class=moveLine><b>0${k+1}</b><div><b>${cardioMoves[i][0]}</b><p>${cardioMoves[i][1]}</p><small>Łatwiej · ${cardioMoves[i][2]}</small></div></div>`).join('')}</details>`).join('')}
+ ${ids.map((i,k)=>`<div class=moveLine>${cardioArt(i)}<div><b>${cardioMoves[i][0]}</b><p>${cardioMoves[i][1]}</p><small>Łatwiej · ${cardioMoves[i][2]}</small></div></div>`).join('')}</details>`).join('')}
  <p>Wtorek i czwartek · opcjonalny spacer 15–30 min. Weekend · spacer lub odpoczynek. Po przesunięciu treningu zostaw dzień przerwy między sesjami.</p></section>
  <section class="box fitStack"><h3>Stopniuj wysiłek</h3>
  <p>Każdy trening zaczyna się 4 minutami rozgrzewki i kończy 4 minutami spokojnego marszu. W przerwach maszeruj powoli lub odpocznij.</p>
@@ -2110,7 +2358,7 @@ function cardioToday(){
  const steps=cardioSteps(session),[name,,cue,easy,r]=steps[session.pos]
  app.innerHTML=header+`<section class="box fitStack cardioHero" id=cardioPlayer>
  <small>${cardioDays[session.day][1]} · ${r?'Runda '+r+' z '+cardioLevels[session.level][1]:cardioMin(session.level)+' min'}</small>
- <progress max="${steps.length}" value="${session.pos}"></progress><h2 aria-live=polite>${name}</h2><b id=cardioClock></b>
+ <progress max="${steps.length}" value="${session.pos}"></progress><h2 aria-live=polite>${name}</h2>${cardioArt(cardioMoves.findIndex(x=>x[0]===name))}<b id=cardioClock></b>
  <p>${cue}</p>${easy?'<small>Łatwiej · '+easy+'</small>':''}
  <div class=fitRow><button class=on onclick="toggleCardio()">${session.until?'Pauza':'Wznów'}</button><button onclick="cancelCardio()">Przerwij</button></div>
  <small>${steps[session.pos+1]?'Dalej · '+steps[session.pos+1][0]:'Ostatni etap'} · Pozostaw ekran otwarty. Zmiana karty zatrzymuje czas.</small></section>`
