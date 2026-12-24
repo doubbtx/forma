@@ -98,11 +98,8 @@ article,.pad,#ideas .box{display:flex;flex-direction:column}
 .emptyLog>svg{width:54px;height:54px;padding:14px;border-radius:50%;background:#c2f95712;color:var(--l);margin-bottom:14px}
 .emptyLog h3{font-size:23px}
 .emptyLog p{max-width:30ch;margin-bottom:18px}
-#lookup{align-items:end}
 #amount{padding:9px 12px;border-radius:10px;background:#131517;line-height:1.4}
 #amount small{display:block}
-#lookup input,#lookup select{margin-top:0}
-#lookup label input{margin-top:6px}
 /* Dialogs */
 dialog{max-height:90dvh;scrollbar-width:thin}
 dialog .close{min-width:38px;min-height:38px}
@@ -189,10 +186,8 @@ form input[type=checkbox]{min-height:0;width:17px;height:17px}
   .dinner button,.dinner select{font-size:11px}
 }
 /* Keep paired controls on the same baseline. */
-#editor label,#lookup label{justify-content:flex-end}
+#editor label{justify-content:flex-end}
 #editor label input,#editor label select{margin-top:7px}
-#lookup label{display:flex;flex-direction:column}
-#lookup #amount{display:flex;flex-direction:column;justify-content:center;min-height:var(--control)}
 @media(min-width:851px) and (max-width:940px){.split:not(.diary)>.box+.box{margin-top:0}}
 @media(min-width:721px) and (max-width:940px){.top>label{flex:1;min-width:215px}}
 @media(max-width:720px){.schedule .actions button,.schedule .actions{min-width:0}.week button{min-height:58px}}
@@ -511,7 +506,7 @@ form button svg,.checks input,.smartDays input{flex-shrink:0}
 #setup .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
 #setup .checks label{display:flex;align-items:center;min-height:44px;gap:7px;overflow-wrap:anywhere}
 #setup .checks input{margin:0;width:17px}
-#editor label,#lookup label{align-items:stretch;gap:0}
+#editor label{align-items:stretch;gap:0}
 #lunchEdit select,#lunchEdit .row>*{min-width:0}
 #lunchEdit label input{width:94px}
 #mealList button{min-width:0;gap:10px;overflow-wrap:anywhere}
@@ -562,10 +557,8 @@ form button svg,.checks input,.smartDays input{flex-shrink:0}
 .fitMeter{display:grid;align-items:center;grid-template-columns:95px minmax(0,1fr) auto;gap:10px;font-size:13px}
 .fitMeter small{font-size:13px}
 .box .fitMeter progress{margin:0;height:10px;min-width:0}
-.homeFit details .fitRow,#foodShelf .fitRow,#lunchEdit .fitRow{margin-top:12px}
+.homeFit details .fitRow,#lunchEdit .fitRow{margin-top:12px}
 .homeFit .fitRow span{background:#121416;font-size:13px;border-radius:10px;padding:9px;color:#d4d7da}
-#foodShelf{margin-bottom:18px}
-#foodShelf .fitRow button{font-size:13px}
 #lunchEdit #recipeTitle{flex:1;min-width:0;text-align:left;font-size:16px}
 dialog .fitCheck{display:flex;align-items:center;gap:12px;min-height:48px;overflow-wrap:anywhere;border-bottom:1px solid var(--b);padding:10px 0}
 dialog .fitCheck input{width:21px;height:21px;min-height:0;flex:none;accent-color:var(--l)}
@@ -615,8 +608,8 @@ dialog label.fitStack:has(#gymChoice){background:none;border:0;padding:0}
 #foodSearch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:0}
 #foodSearch input,#foodSearch button,#menuServing button{margin:0;min-height:46px}
 #readyFood .fitRow button{flex:0 1 auto;padding:9px 16px}
-#readyFood :is(#localMenu,#onlineMenu):empty,#moreFoods[hidden]{display:none}
-#localMenu,#onlineMenu{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);font-size:14px;line-height:1.5;color:#bbbfc4}
+#readyFood :is(#personalFoods,#localMenu,#onlineMenu):empty{display:none}
+#personalFoods,#localMenu,#onlineMenu{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);font-size:14px;line-height:1.5;color:#bbbfc4}
 #readyFood .menuResult{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;white-space:normal;height:auto;padding:13px 15px;line-height:1.3;margin:0;background:#141617}
 .menuResult span{overflow-wrap:anywhere}
 .menuResult small{display:block;font-weight:400;margin-top:4px;font-size:12px}
@@ -764,7 +757,6 @@ button.foodEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-ite
 #recipeBook select{width:100%;min-width:0;padding:10px 6px;font-size:16px}
 #mealList button small{display:block;color:#b9bdc2;font-weight:400;margin-top:5px}
 #mealList button strong{color:var(--l)}
-@media(max-width:440px){#recipeBook .fitPair{grid-template-columns:1fr}}
 #fridge #stockSearch{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #stockSearch input{background:#121415;border:1px solid var(--b);border-radius:12px;padding:10px;color:white}
 #stockNote{color:#ffd693;overflow-wrap:anywhere}
@@ -798,11 +790,10 @@ dialog .unitEditor label{display:flex;align-items:center;font-size:14px;gap:6px}
 #lookupUnits :is(select,input){width:100%;margin:0;min-width:0;min-height:44px;background:#111314;border:1px solid var(--b);border-radius:10px;padding:8px;font-size:16px}
 #lookupUnits summary{padding:10px 0;color:var(--l);cursor:pointer}
 #portionForm [hidden],.unitEditor [hidden]{display:none}
-[data-pane][hidden],#readyFood>[hidden],#productSource[hidden]{display:none!important}
+[data-pane][hidden],#readyFood>[hidden]{display:none!important}
 .foodNav{display:flex;gap:4px;padding:4px;border-radius:16px;background:#1a1c1e;margin-bottom:16px}
-.foodNav button,.foodAdd>.fitPair button{min-width:0;flex:1;background:transparent;border:0;color:#b9bbbf;min-height:42px}
-.foodNav [aria-pressed=true],.foodAdd>.fitPair [aria-pressed=true]{background:#364328;color:var(--l)}
-.foodAdd>.fitPair{margin-bottom:14px}
+.foodNav button{min-width:0;flex:1;background:transparent;border:0;color:#b9bbbf;min-height:42px}
+.foodNav [aria-pressed=true]{background:#364328;color:var(--l)}
 .miniMacros{padding:18px 22px;background:linear-gradient(115deg,#22271f,#191c1b);border:1px solid #333a2e;border-radius:18px;margin-bottom:14px}
 .miniMacros strong{color:var(--l)}
 .miniMacros progress{display:block;width:100%;height:8px;margin-top:8px;accent-color:var(--l)}
@@ -847,3 +838,14 @@ dialog .unitEditor label{display:flex;align-items:center;font-size:14px;gap:6px}
  .burnBox>.line.actions h3{width:100%;margin:0;word-break:normal;overflow-wrap:normal}
  .burnBox>.line.actions button{width:100%}
 }
+
+#brands summary,.manualEntry summary{cursor:pointer;color:var(--l)}
+#brands .fitRow{flex-wrap:wrap;margin-top:12px}
+#lookup{align-items:stretch}
+#lookup .unitFactor{max-width:95px}
+#lookup #starProduct[aria-pressed=true]{color:var(--l)}
+#recipeBook .recipeRange,.recipeActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#recipeBook .recipeRange select{background:#121415;border:1px solid var(--b);border-radius:11px;color:white;padding:8px;min-height:44px}
+.recipeActions button{margin:0;font-size:14px;min-width:0;white-space:normal;min-height:44px;height:auto;padding:8px}
+.recipeActions [aria-pressed=true]{border-color:var(--l);background:#26341d;color:var(--l)}
+@media(max-width:370px){#recipeBook .recipeRange{grid-template-columns:minmax(0,1fr)}}

@@ -15,7 +15,8 @@ function input(selector,value){
 }
 assert.deepEqual([8,12,14,17,19,23].map(h=>w.slotForHour(h)),[0,3,1,3,2,3])
 w.openFood(1)
-w.findProduct('chleb pszenny')
+input('#foodSearch input','chleb pszenny')
+get('[data-product="47"]').click()
 input('#lookupUnits .unitQty',2)
 assert.equal(+get('#lookup [name=grams]').value,80)
 input('#lookupUnits .unitFactor',30)

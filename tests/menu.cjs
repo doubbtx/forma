@@ -7,6 +7,8 @@ w.scrollTo=()=>{};w.lucide={createIcons(){}}
 w.eval(fs.readFileSync('app.js','utf8'))
 get('#leaveSetup').click()
 w.go(2)
+assert.equal(get('#productSource'),null)
+assert.equal(w.localFoods('jajka')[0].i,11)
 assert.equal(w.menuMatches('drwala z maka').length,5)
 assert.equal(w.menuMatches('bigmac')[0].row[1],544)
 assert.equal(w.menuMatches('kfc zinger')[0].row[1],445)
@@ -38,11 +40,12 @@ assert.equal(ranked[0].variants[1].warning,true)
 assert.equal(w.rankedFoods([popular,strawberry],'skyr truskawka')[0].code,strawberry.code)
 async function test(){
  const f=get('#foodSearch')
- f.querySelector('input').value='pierogi'
+ f.querySelector('input').value='kfc zinger'
+ f.querySelector('input').oninput()
  w.fetch=async()=>{throw Error()}
  await f.onsubmit({preventDefault(){}})
  assert(get('#onlineMenu').textContent.includes('nie odpowiada'))
- assert(get('#localMenu button'))
+ assert(get('#localMenu button').textContent.includes('Zinger'))
  w.fetch=async url=>({ok:url.includes('search.openfoodfacts.org'),json:async()=>({hits:[sample]})})
  get('#onlineMenu').scrollIntoView=()=>{}
  await f.onsubmit({preventDefault(){}})
@@ -61,6 +64,13 @@ async function test(){
  get('#onlineMenu button').click()
  get('#portionForm').requestSubmit()
  assert.equal(Object.values(JSON.parse(w.localStorage.forma).food).flat()[1][1],330)
+ const search=get('#foodSearch input')
+ search.value='Nowszy';search.oninput()
+ assert.equal(w.document.querySelectorAll('#personalFoods .menuResult').length,1)
+ assert.equal(w.document.querySelectorAll('#onlineMenu .menuResult').length,0)
+ get('#personalFoods button').click()
+ get('[data-fraction="0.5"]').click()
+ assert.equal(+get('#lookup [name=grams]').value,100)
  console.log('Menu, fractions, online search fallback, package size and offline handling OK')
 }
 test().finally(()=>w.close())

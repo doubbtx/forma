@@ -10,8 +10,9 @@ w.go(2)
 const row=['Jogurt 180 g',120,12,4,9,{baseName:'Jogurt',grams:180,unit:'g'}]
 w.add(row,0,0)
 assert.equal(get('.mealGroup .foodEntry span').firstChild.textContent,row[0])
-w.findProduct('')
+get('[data-product="0"]').click()
 assert.equal(+get('#lookup [name=grams]').value,180)
+modal.close()
 get('.mealGroup .foodEntry').click()
 const form=get('#editFood')
 form.elements.qty.value=90
@@ -42,19 +43,28 @@ function change(selector,value){
  input.value=value
  input.dispatchEvent(new w.Event('input',{bubbles:true}))
 }
-change('#recipeFilter','both')
+assert.equal(get('#recipeSlot'),null)
+const kcal=b=>parseInt(b.querySelector('strong').textContent)
+for(const threshold of [200,300,600]){
+ change('#calFrom',String(threshold))
+ assert(results().length>0)
+ assert(results().every(b=>kcal(b)>=threshold))
+}
+change('#calTo','500')
+assert.equal(get('#calFrom').value,'0')
+change('#calFrom','300')
+get('#highProtein').click()
 assert(results().length>0)
 for(const result of results()){
- assert(parseInt(result.querySelector('strong').textContent)<=500)
- assert(parseFloat(result.querySelector('small').textContent.split('·')[1])>=30)
+ assert(kcal(result)>=300&&kcal(result)<=500)
+ assert(parseFloat(result.querySelector('small').textContent)>=30)
 }
-change('#recipeFilter','all')
-change('#recipeSlot','0')
-assert.equal(results().length,7)
+get('#resetRecipes').click()
+assert.equal(results().length,69)
 change('#mealSearch','borowki platki')
 assert.equal(results().length,1)
 results()[0].click()
-assert.equal(get('#lunchEdit [name=slot]').value,'0')
+assert.equal(get('#lunchEdit [name=slot]').value,String(w.currentSlot()))
 modal.close()
 w.dislikes()
 get('#avoidForm [name=items]').value='ryby, cheddar'
