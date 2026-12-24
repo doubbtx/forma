@@ -653,7 +653,9 @@ header{background:#151718}
 .stepCard>small,.cardioHero>small{font-weight:700;letter-spacing:.07em;color:var(--l)}
 .stepCard .steps{border-radius:16px;overflow:hidden}
 .stepCard .steps img{border-radius:0}
-.guided .dailyItem img{border-radius:12px;width:66px}
+.guided .dailyItem img{border-radius:10px;width:100%;max-width:100%}
+.dailyItem>div{min-width:0;overflow-wrap:anywhere}
+.dailyItem>b{white-space:nowrap}
 .dailyItem.checked{background:linear-gradient(90deg,transparent,#bfff5109)}
 .stepCard .primary{box-shadow:0 5px 24px #aaf5390f}
 .moveLine{grid-template-columns:clamp(82px,18vw,148px) minmax(0,1fr)}
@@ -745,7 +747,7 @@ button.foodEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-ite
  @media(hover:hover) and (min-width:900px){
   .exercise,.homeFit .box,.summaryTiles .box,.dailyItem img{transition:transform .24s,border-color .24s}
   .homeFit .box:hover,.summaryTiles .box:hover{transform:translateY(-3px);border-color:#58664a}
-  .dailyItem:hover img{transform:scale(1.07)}
+  .dailyItem:hover img{transform:scale(1.04)}
  }
 }
 @media(min-width:1050px){
@@ -763,10 +765,19 @@ button.foodEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-ite
 #mealList button small{display:block;color:#b9bdc2;font-weight:400;margin-top:5px}
 #mealList button strong{color:var(--l)}
 @media(max-width:440px){#recipeBook .fitPair{grid-template-columns:1fr}}
-#stockRows{max-height:40dvh;overflow:auto;overscroll-behavior:contain}
-.stockRow{border-bottom:1px solid var(--b)}
-.stockRow label.fitCheck{background:none;border:0;margin:0;gap:8px;cursor:pointer}
-#stockRows input[type=number]{background:#101112;border:1px solid var(--b);border-radius:10px;padding:8px;min-height:42px}
+#fridge #stockSearch{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#stockSearch input{background:#121415;border:1px solid var(--b);border-radius:12px;padding:10px;color:white}
+#stockNote{color:#ffd693;overflow-wrap:anywhere}
+#stockChosen:empty{display:none}
+#stockChosen .stockTags{max-height:14dvh;overflow:auto}
+#stockRows{max-height:32dvh;overflow:auto;overscroll-behavior:contain}
+.stockTags{display:flex;flex-wrap:wrap;gap:7px;padding:6px 0}
+#fridge .stockTags :is(label,button){width:auto;position:relative;display:flex;align-items:center;margin:0;padding:0;background:none;border:none;min-width:0;max-width:100%;cursor:pointer}
+#fridge .stockTags span,#fridge #stockChosen button{font-size:14px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;padding:10px 12px;border:1px solid var(--b);border-radius:14px;background:#232628;color:#f6f7f8}
+#fridge .stockTags input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#fridge .stockTags input:focus-visible+span{outline:2px solid white;outline-offset:-3px}
+#fridge .stockTags input:checked+span,#fridge #stockChosen button{background:#2c381e;border-color:#789949;color:var(--l)}
+#fridge .stockTags input:checked+span:before{content:"✓ "}
 .dishMatch{border:1px solid var(--b);border-radius:16px;padding:15px;background:#151718;overflow-wrap:anywhere;line-height:1.45}
 .dishMatch>div:not(.fitPair){font-size:14px;color:#d4d7da}
 #fridgeIdeas button,#shopView button,#fridge button{height:auto;white-space:normal;min-height:44px;margin:0}
@@ -781,7 +792,7 @@ dialog .unitEditor :is(select,input){width:100%;min-width:0;min-height:44px;back
 dialog .unitEditor details{padding:0;border:0;margin:6px 0 0;background:none}
 dialog .unitEditor summary{font-size:13px;font-weight:400;color:#ceeb9e;cursor:pointer}
 dialog .unitEditor label{display:flex;align-items:center;font-size:14px;gap:6px}
-#fridge .unitFactor{max-width:94px}
+
 @media(max-width:540px){.unitIngredient{grid-template-columns:minmax(0,1fr);gap:8px}.unitIngredient>b{padding:0}}
 #lookupUnits .unitLine{display:grid;grid-template-columns:2fr 3fr;gap:8px}
 #lookupUnits :is(select,input){width:100%;margin:0;min-width:0;min-height:44px;background:#111314;border:1px solid var(--b);border-radius:10px;padding:8px;font-size:16px}

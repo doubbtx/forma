@@ -1297,12 +1297,12 @@ function displayAmount(i,g){
  const u=unitList(i)[0],base=g.toLocaleString('pl-PL',{maximumFractionDigits:2})+' '+foodUnit(i)
  return u&&g>0&&g/u.weight>=.01&&g/u.weight<=(u.label.startsWith('łyż')?6:30)?'ok. '+unitCount(g/u.weight,u)+' ('+base+')':base
 }
-function unitEditor(i,g,onValue,optional=false){
+function unitEditor(i,g,onValue){
  const options=unitList(i),base=foodUnit(i)
  const box=document.createElement('div')
  box.className='unitEditor'
  const chosen=options.findIndex(u=>!u.label.startsWith('łyż')||g===null||g/u.weight<=3)
- box.innerHTML=`<div class=unitLine><input class=unitQty type=number min=0 step=any inputmode=decimal ${optional?'placeholder="Mam"':'required'}>
+ box.innerHTML=`<div class=unitLine><input class=unitQty type=number min=0 step=any inputmode=decimal required>
  <select aria-label="Jednostka">${options.map((u,j)=>`<option value="${j}">${u.label}</option>`).join('')}<option value="-1">${base}</option></select></div>
  <details><summary></summary><label>Waga jednej miary (${base})<input class=unitFactor type=number min=0.01 max=10000 step=any inputmode=decimal></label></details>`
  const qty=box.querySelector('.unitQty'),mode=box.querySelector('select'),factor=box.querySelector('.unitFactor'),detail=box.querySelector('details')
@@ -1322,7 +1322,7 @@ function unitEditor(i,g,onValue,optional=false){
   hint()
  }
  function change(){
-  g=qty.value===''&&optional?null:round(+qty.value*(options[+mode.value]?.weight||1)*100)/100
+  g=round(+qty.value*(options[+mode.value]?.weight||1)*100)/100
   hint();onValue(g)
  }
  mode.oninput=sync
@@ -1789,8 +1789,11 @@ function exerciseSummary(w){
  return w.items.map(({i,s,r})=>{
  const chunk=w.marks.slice(offset,offset+s),done=chunk.filter(x=>x===1).length
  const actual=chunk.flatMap((done,k)=>done&&w.results?.[offset+k]?[resultText({...w.results[offset+k],i})]:[])
+ const same=actual.length>1&&actual.every(x=>x===actual[0])
+ const result=same&&actual.length===done&&actual[0]===r+' '+unit(i)?'':
+  same?actual.length+' × ('+actual[0]+')':actual.join(' · ')
  offset+=s
- return `<div class="dailyItem ${done===s?'checked':''}"><img alt="" src="${i}-0.jpg"><div>${data[i][0]}<br><small>${s} × ${r} ${unit(i)}${chunk.includes(0)?' · pominięto '+chunk.filter(x=>x===0).length:''}</small>${actual.length?'<br><small>'+actual.join(' · ')+'</small>':''}</div><b>${done}/${s}</b></div>`
+ return `<div class="dailyItem ${done===s?'checked':''}"><img alt="" src="${i}-0.jpg"><div>${data[i][0]}<br><small>${s} × ${r} ${unit(i)}${chunk.includes(0)?' · pominięto '+chunk.filter(x=>x===0).length:''}</small>${result?'<br><small>'+result+'</small>':''}</div><b>${done}/${s}</b></div>`
  }).join('')
 }
 function sessionInfo(index){
@@ -2513,6 +2516,12 @@ for(const book of [breakfasts,recipes,evening,snacks])for(const [,items] of book
  }
 }
 db.pantry??={}
+// Starsze wpisy określały zapasy w gramach. Zachowaj wybór produktów.
+const pantryChanged=Object.values(db.pantry).some(x=>x!==true)
+if(pantryChanged)for(const i in db.pantry){
+ if(db.pantry[i]>0)db.pantry[i]=true
+ else delete db.pantry[i]
+}
 db.purchased??={}
 if(!db.shoppingMeals){
  const previous=Object.entries(db.basket)
@@ -2525,7 +2534,7 @@ function requiredItems(meals){
  return sums
 }
 function available(i){
- return db.pantry[i]===true?Infinity:(db.pantry[i]||0)+(db.purchased[i]||0)
+ return db.pantry[i]?Infinity:(db.purchased[i]||0)
 }
 function updateBasket(){
  db.basket={}
@@ -2536,6 +2545,7 @@ function updateBasket(){
  }
  save()
 }
+if(pantryChanged)updateBasket()
 function planDish(name,items){
  db.shoppingMeals.push([name,items.map(([i,g])=>[i,g])])
  updateBasket();render();shopping()
@@ -2553,42 +2563,67 @@ function stockText(i,g,buy=true){
 }
 function fridge(){
  popup('Co mam w lodówce?',`<div class=fitStack id=fridge>
- <small>Zaznacz produkty, których masz pod dostatkiem. Jeśli masz mniej, wpisz ilość. Zmiany od razu aktualizują zakupy.</small>
- <input type=search placeholder="Szukaj, np. kurczak, ryż…" aria-label="Szukaj w lodówce">
+ <small>Wybierz produkty lub wpisz kilka nazw po przecinku. Na zakupy trafi tylko to, czego nie zaznaczysz.</small>
+ <form id=stockSearch><input type=search aria-label="Wpisz produkty" autocomplete=off placeholder="np. jajka, chleb, ser" enterkeyhint="done"><button class=on>Dodaj</button></form>
+ <small id=stockNote role=status hidden></small>
+ <div id=stockChosen></div>
  <div id=stockRows></div>
- <button class=on onclick="fridgeIdeas()">Pokaż pasujące dania</button>
+ <button class=on id=stockIdeas>Pokaż pasujące dania</button>
  <button id=stockShop onclick="shopping()"></button></div>`)
- const box=document.getElementById('fridge'),rows=box.querySelector('#stockRows'),search=box.querySelector('input')
- function count(){
+ const box=document.getElementById('fridge'),form=box.querySelector('form'),search=form.querySelector('input')
+ const rows=box.querySelector('#stockRows'),chosen=box.querySelector('#stockChosen'),note=box.querySelector('#stockNote')
+ const aliases={kurczak:0,'filet z kurczaka':0,ryz:1,brokul:3,makaron:4,soczewica:5,ziemniak:8,ogorki:9,jajko:11,jajka:11,jaja:11,chleb:47,pomidory:13,twarog:14,skyr:16,banany:18,jablka:19,mleko:21,ciecierzyca:23,indyk:26,ser:27,'ser zolty':27,gouda:27,marchewka:28,jogurt:29,cheddar:32,szynka:42,tortilla:45,tortille:45,bulka:46,bulki:46,kuskus:49,olej:51,pieczarka:56,fasola:58,kukurydza:59}
+ const popular=[11,47,42,27,0,1,4,13,9,21,45,16,2,54,55,8,35,57]
+ const shortNames={0:'Kurczak',1:'Ryż suchy',4:'Makaron suchy',11:'Jajka',26:'Indyk',45:'Tortilla'}
+ const items=products.map(([name],i)=>({i,name:shortNames[i]||name,key:norm(name)})).sort((a,b)=>a.name.localeCompare(b.name,'pl'))
+ function matches(q){
+  const first=Object.hasOwn(aliases,q)?aliases[q]:items.find(x=>x.key===q)?.i
+  return items.filter(x=>x.i===first||x.key.includes(q)).sort((a,b)=>Number(b.i===first)-Number(a.i===first))
+ }
+ function tokens(){return search.value.split(/[,;\n]+/).map(x=>norm(x.trim())).filter(Boolean)}
+ function paint(){
+  const q=tokens().at(-1)||''
+  const selected=items.filter(x=>db.pantry[x.i])
+  chosen.innerHTML=selected.length?`<small>Mam w domu · ${selected.length}</small><div class=stockTags>${selected.map(x=>`<button data-remove-stock="${x.i}">${esc(x.name)} ×</button>`).join('')}</div>`:''
+  const group=(title,list)=>!list.length?'':`<small>${title}</small><div class=stockTags>${list.map(({i,name})=>`<label data-stock="${i}"><input type=checkbox ${db.pantry[i]?'checked':''}><span>${esc(name)}</span></label>`).join('')}</div>`
+  const list=q?matches(q):[]
+  rows.innerHTML=q?(list.length?group('Wybierz produkt',list):'<small>Brak dopasowania. Spróbuj krótszej nazwy.</small>'):
+    group('Popularne',popular.filter(i=>!db.pantry[i]).map(i=>items.find(x=>x.i===i)))+group('Pozostałe produkty',items.filter(x=>!db.pantry[x.i]&&!popular.includes(x.i)))
   box.querySelector('#stockShop').textContent='Lista zakupów · '+Object.values(db.basket).filter(x=>!x.done).length
  }
- function paint(){
-  const q=norm(search.value.trim())
-  rows.innerHTML=products.map(([name],i)=>({name,i})).filter(({name})=>norm(name).includes(q))
-   .sort((a,b)=>Number(b.i in db.pantry)-Number(a.i in db.pantry)||a.name.localeCompare(b.name,'pl'))
-   .map(({name,i})=>{
-    const checked=i in db.pantry
-    return `<div class=stockRow data-stock="${i}"><label class=fitCheck><input type=checkbox ${checked?'checked':''}><span>${esc(name)}</span></label>
-    <div class=stockMeasure></div></div>`
-   }).join('')||'<p>Brak produktu w bazie składników.</p>'
-  for(const row of rows.querySelectorAll('.stockRow')){
-   const i=+row.dataset.stock,check=row.querySelector('input'),holder=row.querySelector('.stockMeasure')
-   function storeStock(v){db.pantry[i]=v??true;updateBasket();count();render()}
-   function mount(){
-    holder.replaceChildren()
-    if(check.checked)holder.append(unitEditor(i,db.pantry[i]===true?null:db.pantry[i],storeStock,true))
-   }
-   check.onchange=()=>{
-    if(check.checked)storeStock(null)
-    else{delete db.pantry[i];updateBasket();count();render()}
-    mount()
-   }
-   mount()
-  }
-  rows.scrollTop=0
+ function commit(){
+  updateBasket();render();paint()
  }
- search.oninput=paint
- paint();count()
+ function toggle(i,on){
+  if(on)db.pantry[i]=true
+  else delete db.pantry[i]
+  note.hidden=true
+  if(on){
+   const parts=search.value.split(/[,;\n]+/)
+   parts.pop()
+   search.value=parts.join(', ').trim()
+  }
+  commit()
+ }
+ rows.onchange=e=>toggle(e.target.closest('[data-stock]').dataset.stock,e.target.checked)
+ chosen.onclick=e=>{const b=e.target.closest('button');if(b)toggle(b.dataset.removeStock,false)}
+ search.oninput=()=>{note.hidden=true;paint();rows.scrollTop=0}
+ function addNames(){
+  const unresolved=[]
+  for(const name of search.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)){
+   const q=norm(name),list=matches(q)
+   if(list.length===1||list[0]?.key===q||Object.hasOwn(aliases,q))db.pantry[list[0].i]=true
+   else unresolved.push(name)
+  }
+  search.value=unresolved.join(', ')
+  note.hidden=!unresolved.length
+  note.textContent='Wybierz z listy lub popraw nazwę · '+search.value
+  commit()
+  return !unresolved.length
+ }
+ form.onsubmit=e=>{e.preventDefault();if(search.value.trim())addNames();else search.focus()}
+ box.querySelector('#stockIdeas').onclick=()=>{if(!search.value.trim()||addNames())fridgeIdeas()}
+ paint()
 }
 function fridgeIdeas(slot=-1){
  const reserved=requiredItems(db.shoppingMeals)
@@ -2600,13 +2635,13 @@ function fridgeIdeas(slot=-1){
   for(const [i,g] of needs){
    const stock=Math.max(0,available(i)-(reserved[i]||0))
    if(stock>0)have.push(esc(products[i][0]))
-   if(g-stock>.005)missing.push(stockText(i,+(g-stock).toFixed(2)))
+   if(g-stock>.005)missing.push(esc(products[i][0]))
   }
   return [{r,k,index,missing,have}]
  })).sort((a,b)=>Number(!a.have.length)-Number(!b.have.length)||a.missing.length-b.missing.length||b.have.length-a.have.length)
  popup('Pomysły z lodówki',`<div class=fitStack id=fridgeIdeas>
  <div class=fitPair><button onclick="fridge()">Edytuj zapasy</button><button onclick="shopping()">Zakupy · ${Object.values(db.basket).filter(x=>!x.done).length}</button></div>
- <small>Uwzględniam dietę, wykluczenia i zapasy zarezerwowane na liście zakupów. Wybierz danie, żeby dopisać brakujące składniki.</small>
+ <small>Najpierw dania z Twoich produktów. Wybierz danie, a brakujące składniki trafią na listę zakupów.</small>
  <select aria-label="Rodzaj dania"><option value="-1">Wszystkie posiłki</option>${[...mealNames,'Moje przepisy'].map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select>
  <input type=search placeholder="Szukaj dania…" aria-label="Szukaj dania">
  <div class=fitStack id=dishMatches></div></div>`)
@@ -2619,8 +2654,8 @@ function fridgeIdeas(slot=-1){
    return `<section class="fitStack dishMatch"><small>${mealNames[k]||'Moje przepisy'} · ${round(nutrients(items)[0]/portions)} kcal na porcję · Liczba porcji · ${portions}</small>
    <h3>${esc(name)}</h3>
    ${have.length?'<small>Z zapasów · '+have.join(', ')+'</small>':''}
-   ${missing.length?'<div>Do kupienia<br>'+missing.join('<br>')+'</div>':'<strong>Masz wszystko</strong>'}
-   <div class=fitPair><button data-view="${j}">Przepis</button><button class=on data-plan="${j}">${missing.length?'Dodaj do zakupów':'Zarezerwuj składniki'}</button></div></section>`
+   ${missing.length?'<div>Do kupienia<br>'+missing.join(', ')+'</div>':'<strong>Masz wszystko</strong>'}
+   <div class=fitPair><button data-view="${j}">Przepis</button><button class=on data-plan="${j}">${missing.length?'Dodaj do zakupów':'Zaplanuj danie'}</button></div></section>`
   }).join('')||'<p>Brak pasujących dań. Zmień filtr lub wykluczenia.</p>'
  }
  list.onclick=e=>{
@@ -2640,7 +2675,7 @@ function shopping(){
  <div>${rows.map(([i,x])=>`<label class=fitCheck><input type=checkbox data-buy="${i}" ${x.done?'checked':''}><span>${stockText(i,x.g,!x.done)}</span></label>`).join('')||`<p>${db.shoppingMeals.length?'Masz wszystkie składniki.':'Wybierz danie, a lista utworzy się automatycznie.'}</p>`}</div>
  ${db.shoppingMeals.length?`<h3>Zaplanowane dania</h3>
  ${db.shoppingMeals.map(([name],j)=>`<div class=plannedDish><span>${esc(name)}</span><button data-remove="${j}">Usuń</button></div>`).join('')}
- <small>Zapasy w lodówce aktualizujesz ręcznie po gotowaniu. Zakończenie listy zwolni rezerwacje i usunie oznaczenia zakupów.</small>
+ <small>Gdy coś się skończy, odznacz to w lodówce. Zakończenie listy zachowa wybór produktów w lodówce.</small>
  <button id=finishShop>Zakończ listę</button>`:''}</div>`)
  const box=document.getElementById('shopView')
  box.onchange=e=>{
@@ -2654,7 +2689,7 @@ function shopping(){
  box.onclick=e=>{
   const j=e.target.dataset.remove
   if(j!==undefined)db.shoppingMeals.splice(+j,1)
-  else if(e.target.id==='finishShop'&&confirm('Wyczyścić tę listę zakupów i zwolnić rezerwacje?'))db.shoppingMeals=[]
+  else if(e.target.id==='finishShop'&&confirm('Wyczyścić listę zakupów i zaplanowane dania?'))db.shoppingMeals=[]
   else return
   if(!db.shoppingMeals.length)db.purchased={}
   updateBasket();render();shopping()
