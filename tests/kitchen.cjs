@@ -54,7 +54,18 @@ assert(!get('#stockNote').hidden)
 input('#stockSearch input','')
 get('[data-stock="2"] input').click()
 w.fridgeIdeas()
+const scores=Array.from(w.document.querySelectorAll('.dishMatch'),card=>[
+ Number(card.querySelector('.stockHave b')?.textContent.match(/\d+/)?.[0]||0),
+ Number(card.querySelector('.stockMissing b')?.textContent.match(/\d+/)?.[0]||0)
+])
+assert(scores[0][0]>0 && scores.at(-1)[0]===0)
+for(let i=1;i<scores.length;i++){
+ const [a,b]=scores[i-1],[c,d]=scores[i]
+ assert(a>c || (a===c && b<=d))
+}
 input('#fridgeIdeas [type=search]','kurczak z ryżem')
+assert.match(get('.stockHave').textContent,/2\/4.*Pierś kurczaka, Oliwa/)
+assert.match(get('.stockMissing').textContent,/Ryż suchy, Brokuły/)
 get('[data-plan]').click()
 assert.equal(state().basket[0],undefined)
 assert.equal(state().basket[2],undefined)

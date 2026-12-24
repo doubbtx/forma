@@ -2681,14 +2681,15 @@ function fridgeIdeas(slot=-1){
   const missing=[],have=[]
   for(const [i,g] of needs){
    const stock=Math.max(0,available(i)-(reserved[i]||0))
-   if(stock>0)have.push(esc(products[i][0]))
-   if(g-stock>.005)missing.push(esc(products[i][0]))
+   const name=esc(products[i][0])
+   if(+(g-stock).toFixed(2)>0)missing.push(stock>0?name+' (dokup resztę)':name)
+   else have.push(name)
   }
   return [{r,k,index,missing,have}]
- })).sort((a,b)=>Number(!a.have.length)-Number(!b.have.length)||a.missing.length-b.missing.length||b.have.length-a.have.length)
+ })).sort((a,b)=>b.have.length-a.have.length||a.missing.length-b.missing.length)
  popup('Pomysły z lodówki',`<div class=fitStack id=fridgeIdeas>
  <div class=fitPair><button onclick="fridge()">Edytuj zapasy</button><button onclick="shopping()">Zakupy · ${Object.values(db.basket).filter(x=>!x.done).length}</button></div>
- <small>Najpierw dania z Twoich produktów. Wybierz danie, a brakujące składniki trafią na listę zakupów.</small>
+ <small>Na górze znajdziesz dania, do których masz najwięcej składników.</small>
  <select aria-label="Rodzaj dania"><option value="-1">Wszystkie posiłki</option>${[...mealNames,'Moje przepisy'].map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select>
  <input type=search placeholder="Szukaj dania…" aria-label="Szukaj dania">
  <div class=fitStack id=dishMatches></div></div>`)
@@ -2698,10 +2699,13 @@ function fridgeIdeas(slot=-1){
   const q=norm(search.value.trim())
   list.innerHTML=dishes.map(({r:[name,items,,portions=1],k,missing,have},j)=>{
    if((+select.value!==-1&&+select.value!==k)||!norm(name).includes(q))return ''
-   return `<section class="fitStack dishMatch"><small>${mealNames[k]||'Moje przepisy'} · ${round(nutrients(items)[0]/portions)} kcal na porcję · Liczba porcji · ${portions}</small>
+   return `<section class="fitStack dishMatch">
+   <small>${mealNames[k]||'Moje przepisy'} · ${round(nutrients(items)[0]/portions)} kcal na porcję${portions>1?' · Porcje · '+portions:''}</small>
    <h3>${esc(name)}</h3>
-   ${have.length?'<small>Z zapasów · '+have.join(', ')+'</small>':''}
-   ${missing.length?'<div>Do kupienia<br>'+missing.join(', ')+'</div>':'<strong>Masz wszystko</strong>'}
+   <div class=stockStatus>
+   ${have.length?`<p class=stockHave><b>✓ ${missing.length?'Masz':'Masz wszystko'} · ${have.length}/${have.length+missing.length}</b>${have.join(', ')}</p>`:''}
+   ${missing.length?`<p class=stockMissing><b>− Brakuje · ${missing.length}</b>${missing.join(', ')}</p>`:''}
+   </div>
    <div class=fitPair><button data-view="${j}">Przepis</button><button class=on data-plan="${j}">${missing.length?'Dodaj do zakupów':'Zaplanuj danie'}</button></div></section>`
   }).join('')||'<p>Brak pasujących dań. Zmień filtr lub wykluczenia.</p>'
  }

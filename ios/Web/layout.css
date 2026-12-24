@@ -771,7 +771,11 @@ button.foodEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-ite
 #fridge .stockTags input:checked+span,#fridge #stockChosen button{background:#2c381e;border-color:#789949;color:var(--l)}
 #fridge .stockTags input:checked+span:before{content:"✓ "}
 .dishMatch{border:1px solid var(--b);border-radius:16px;padding:15px;background:#151718;overflow-wrap:anywhere;line-height:1.45}
-.dishMatch>div:not(.fitPair){font-size:14px;color:#d4d7da}
+.stockStatus{display:grid;gap:6px}
+.stockStatus p{margin:0;padding:9px 12px;border-radius:10px;font-size:14px;line-height:1.45}
+.stockStatus b{display:block;font-size:13px;margin-bottom:2px}
+.stockStatus .stockHave{color:#8eecac;background:#162c22}
+.stockStatus .stockMissing{color:#ff9999;background:#331e22}
 #fridgeIdeas button,#shopView button,#fridge button{height:auto;white-space:normal;min-height:44px;margin:0}
 .plannedDish{display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 @media(max-width:420px){.dishMatch .fitPair{grid-template-columns:1fr}}
