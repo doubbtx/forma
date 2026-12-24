@@ -36,7 +36,7 @@ get('#lunchEdit [type=submit]').click()
 assert.equal(w.frequentFoods()[1].x[5].slot,2)
 get('.bookOpen').click()
 const results=()=>Array.from(w.document.querySelectorAll('[data-dish]'))
-assert.equal(results().length,69)
+assert.equal(results().length,100)
 assert(!/NaN|undefined/.test(get('#mealList').textContent))
 function change(selector,value){
  const input=get(selector)
@@ -60,7 +60,7 @@ for(const result of results()){
  assert(parseFloat(result.querySelector('small').textContent)>=30)
 }
 get('#resetRecipes').click()
-assert.equal(results().length,69)
+assert.equal(results().length,100)
 change('#mealSearch','borowki platki')
 assert.equal(results().length,1)
 results()[0].click()

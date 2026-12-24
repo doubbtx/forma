@@ -1231,7 +1231,7 @@ recipes.push(
 ['Kuskus z ciecierzycą',[[49,65],[23,130],[13,100],[9,80],[2,8]],'Przygotuj kuskus według instrukcji. Dodaj ciecierzycę, pokrojone warzywa i oliwę.'],
 ['Indyk z ziemniakami i mizerią',[[26,160],[8,280],[9,150],[29,60],[51,8]],'Ugotuj ziemniaki. Dokładnie usmaż indyka na oleju. Pokrój ogórka w plastry i wymieszaj z jogurtem.'],
 ['Penne z mozzarellą i pomidorami',[[4,80],[35,70],[6,150],[55,5],[2,5]],'Ugotuj penne. Podgrzej passatę z oliwą i czosnkiem. Dodaj makaron i porwaną mozzarellę.'])
-const eligibleMeal=r=>allowed(r)&&(!veggie||!r[1].some(([i])=>[0,7,15,26,30,40,41,42,43,44].includes(i)))
+const eligibleMeal=r=>allowed(r)&&(!veggie||!r[1].some(([i])=>[0,7,15,26,30,40,41,42,43,44,110,111,112,113].includes(i)))
 recipes.push(
  ['Wrap gyros z sosem czosnkowym',[[45,70],[0,150],[9,80],[13,80],[54,20],[29,60],[55,4],[51,5]],'Pokrój kurczaka w paski, dopraw oregano i słodką papryką. Usmaż do pełnego ścięcia. Wymieszaj jogurt z czosnkiem. Posmaruj tortillę sosem, dodaj mięso i pokrojone warzywa, zwiń.'],
  ['Chrupiący wrap z kurczakiem w płatkach',[[45,65],[0,140],[17,25],[29,50],[53,15],[9,70],[51,5]],'Obtocz paski kurczaka w połowie jogurtu i pokruszonych płatkach. Skrop olejem, piecz w 200°C do 74°C w środku. Zawiń z ogórkiem i sosem z reszty jogurtu i ketchupu.'],
@@ -1328,18 +1328,19 @@ function mealDetails(x){
 if(!x[5]?.items)return ''
 let {items,portions}=x[5]
 return `<details class=mealDetails><summary>Skład porcji</summary><small>${items.map(([i,g])=>esc(products[i][0])+' · '+displayAmount(i,g/portions)).join('<br>')}</small></details>`}
-function foodUnit(i){return [21,38,39].includes(+i)?'ml':db.savedFoods[i-startSaved]?.pack?.unit||'g'}
+function foodUnit(i){return [21,38,39,103,107].includes(+i)?'ml':db.savedFoods[i-startSaved]?.pack?.unit||'g'}
 // Gramatura pozostaje wspólną podstawą makro, zapasów i zakupów.
 db.unitWeights??={}
 function pieceFor(name){
  const n=norm(name)
  if(/kanapk|salatk|pizza|burger|zapiekank|z szynk|z serem|tosty z|sos |smarow|tart[y a]|mielon|gotowe danie/.test(n))return
+ if(/^pieczywo chrupkie/.test(n))return ['kromka',10,'kromki','kromek']
  if(/\b(chleb|pieczywo|bread)\b/.test(n))return ['kromka',/tostow/.test(n)?25:/zytni/.test(n)?35:40,'kromki','kromek']
  if(/szynk|poledwica drobiowa|mortadel|salami|boczek.*plastr|wedlina/.test(n))return ['plaster',/salami/.test(n)?8:15,'plastry','plastrów']
  if(/gouda|cheddar|edam|ser zolty|ser.*plastr/.test(n))return ['plaster',20,'plastry','plastrów']
  if(/czosnek/.test(n))return ['ząbek',4,'ząbki','ząbków']
  if(/czekolada mleczna/.test(n))return ['kostka',6,'kostki','kostek']
- const units=[[/^jaj(k|a)/,55],[/^bulka|kajzerka/,75],[/^tortill|^wrap pszenny/,70],[/^banan$/,110],[/^jablko$/,150],[/^awokado$/,140],[/^pomarancza$/,160],[/^pomidor$/,140],[/^ogorek$/,180],[/^marchew$/,80],[/^cebula$/,100],[/^papryka$/,160],[/^ziemniaki$/,100],[/^pieczarki$/,20],[/^kielbasa slaska$/,100]]
+ const units=[[/^pita pszenna/,75],[/^wafle ryzowe/,10],[/^kiwi$/,90],[/^gruszka$/,150],[/^cukinia$/,300],[/^batat$/,250],[/^ogorek kiszony$/,60],[/^rzodkiewka$/,15],[/^jaj(k|a)/,55],[/^bulka|kajzerka/,75],[/^tortill|^wrap pszenny/,70],[/^banan$/,110],[/^jablko$/,150],[/^awokado$/,140],[/^pomarancza$/,160],[/^pomidor$/,140],[/^ogorek$/,180],[/^marchew$/,80],[/^cebula$/,100],[/^papryka$/,160],[/^ziemniaki$/,100],[/^pieczarki$/,20],[/^kielbasa slaska$/,100]]
  const match=units.find(([re])=>re.test(n))
  if(match)return ['sztuka',match[1],'sztuki','sztuk']
 }
@@ -1351,7 +1352,7 @@ function unitList(i){
  return options.map(([label,weight,few,many])=>({label,weight:db.unitWeights[i+'-'+label]||weight,few,many}))
 }
 function recipeAmount(i,g){
- if(![11,12,27,32,42,45,46,47,55].includes(i))return Math.max(1,round(g))
+ if(![11,12,27,32,42,45,46,47,55,87,88,90,112,113].includes(i))return Math.max(1,round(g))
  const weight=unitList(i)[0].weight
  return +((Math.max(1,round(g/weight))*weight).toFixed(2))
 }
@@ -1608,7 +1609,92 @@ return !db.avoid.some(x=>/^ryb(a|y)?$/.test(norm(x))?items.some(([i])=>[7,15].in
 function dislikes(){popup('Czego nie lubisz?',`<p>Wpisz fragmenty nazw składników po przecinku, np. ryby, pieczarki, boczek. Filtr dotyczy propozycji dań. Nie wykrywa alergenów ani składników ukrytych w gotowych produktach.</p><form id=avoidForm><input name=items aria-label="Wykluczenia"><button class=on>Zapisz</button><button type=button onclick="avoidForm.elements.items.value=''">Wyczyść</button></form>`)
 avoidForm.elements.items.value=db.avoid.join(', ');avoidForm.onsubmit=e=>{e.preventDefault();db.avoid=avoidForm.elements.items.value.split(',').map(x=>x.trim()).filter(Boolean);save();modal.close();render()}}
 db.savedFoods??=[]
+// Wartości orientacyjne na 100 g lub 100 ml. Kolejność składników jest częścią zapisu dziennika.
+products.push(
+ // 70–79
+ ['Sałata lodowa',14,1,.1,2],['Rukola',25,2.6,.7,2],['Cukinia',17,1.2,.3,2.1],['Kalafior',25,1.9,.3,3],['Ogórek kiszony',12,.5,.2,1.5],
+ ['Kapusta kiszona',19,1,.1,3],['Burak gotowany',44,1.7,.2,8],['Batat',86,1.6,.1,17],['Fasolka szparagowa',31,1.8,.2,4.3],['Groszek zielony',81,5.4,.4,12],
+ // 80–89
+ ['Por',31,1.6,.3,5],['Szczypiorek',30,3.3,.7,2],['Pomidory suszone w oleju, odsączone',213,5,14,15],['Oliwki zielone',145,1,15,1],['Pomidory krojone w puszce',24,1.2,.2,4],
+ ['Kapusta pekińska',16,1.2,.2,2],['Rzodkiewka',16,.7,.1,2],['Pieczywo chrupkie żytnie',350,10,2,68],['Pita pszenna',275,9,1.2,55],['Bagietka',270,9,1.5,54],
+ // 90–99
+ ['Wafle ryżowe',385,8,3,80],['Gnocchi ziemniaczane',160,4,.8,33],['Makaron ryżowy suchy',360,6,.6,82],['Kasza bulgur sucha',342,12,1.3,64],['Kasza jaglana sucha',378,11,4.2,69],
+ ['Granola',450,10,17,60],['Kasza manna sucha',350,11,1,73],['Ser feta',265,14,21,4],['Ser halloumi',320,22,25,2],['Ser camembert',300,20,24,1],
+ // 100–109
+ ['Jogurt grecki 10%',130,4,10,6],['Serek śmietankowy',240,6,22,4],['Ricotta',174,11,13,3],['Mleczko kokosowe 18%',185,2,18,4],['Hummus',240,8,16,14],
+ ['Pesto bazyliowe',470,5,46,9],['Musztarda',100,5,5,9],['Sos sojowy',53,8,.6,4.9],['Dżem truskawkowy',160,.4,.2,39],['Kakao naturalne',310,23,11,14],
+ // 110–119
+ ['Mięso mielone z indyka',150,20,7,0],['Polędwiczka wieprzowa',120,22,3.5,0],['Salami',400,22,34,2],['Szynka wieprzowa gotowana',115,19,4,1],['Gruszka',57,.4,.1,12],
+ ['Kiwi',61,1.1,.5,12],['Mango',60,.8,.4,13],['Ananas',50,.5,.1,12],['Wiórki kokosowe',660,7,65,7],['Nasiona chia',480,17,31,8]
+)
+Object.assign(productAliases,{
+ salata:70,ogorki:9,'ogorki kiszone':74,'ogorek kiszony':74,buraki:76,bataty:77,fasolka:78,groszek:79,
+ 'suszone pomidory':82,oliwki:83,'pomidory w puszce':84,rzodkiewki:86,'pieczywo chrupkie':87,pita:88,
+ wafle:90,'makaron ryzowy':92,bulgur:93,jaglana:94,'kasza manna':96,feta:97,halloumi:98,camembert:99,
+ 'jogurt grecki':100,'serek smietankowy':101,'mleko kokosowe':103,'mleczko kokosowe':103,pesto:105,dzem:108,
+ kakao:109,'indyk mielony':110,'poledwiczki wieprzowe':111,'szynka wieprzowa':113,gruszki:114,chia:119
+})
+recipes.push(
+ ['Pita z kurczakiem i fetą',[[88,75],[0,140],[97,35],[70,45],[13,90],[100,35],[55,4],[2,5]],'Usmaż paski kurczaka na oliwie do 74°C w środku. Wymieszaj jogurt z czosnkiem. Podgrzej pitę, natnij i wypełnij mięsem, warzywami, fetą i sosem.'],
+ ['Gnocchi z pesto i mozzarellą',[[91,220],[105,20],[35,60],[71,30],[82,25]],'Ugotuj gnocchi według instrukcji. Rozprowadź pesto łyżką wody z gotowania. Połącz z kluseczkami, posiekanymi suszonymi pomidorami i mozzarellą. Na koniec dodaj rukolę.'],
+ ['Kurczak w curry z mango',[[0,150],[116,100],[103,75],[1,65],[54,40],[51,5]],'Ugotuj ryż. Na oleju zeszklij cebulę z curry. Dodaj kurczaka w kostkę, obsmaż i zalej mleczkiem kokosowym. Duś do 74°C w środku mięsa. Dodaj mango, podgrzej i podaj z ryżem.'],
+ ['Bulgur z halloumi i cukinią',[[93,65],[98,80],[72,180],[13,100],[2,5]],'Ugotuj bulgur. Cukinię pokrój w półplasterki i zrumień na oliwie. Halloumi usmaż na suchej patelni z obu stron. Podaj na kaszy z cukinią i pomidorem.'],
+ ['Pulpety z indyka w pomidorach',[[110,160],[17,15],[84,200],[55,4],[54,40],[4,65],[2,5]],'Wymieszaj mięso z drobnymi płatkami i odrobiną wody. Uformuj kulki. Zeszklij cebulę z czosnkiem na oliwie, dodaj pomidory i pulpety. Duś pod przykryciem do 74°C w środku. Podaj z ugotowanym makaronem.'],
+ ['Polędwiczki z fasolką i ziemniakami',[[111,160],[78,160],[8,250],[106,15],[34,30],[51,5]],'Ugotuj ziemniaki i fasolkę do miękkości. Pokrój polędwiczkę na medaliony i dokładnie usmaż na oleju. Wlej śmietankę, dodaj musztardę i chwilę podgrzej. Polej mięso sosem.'],
+ ['Ryż z ananasem i kurczakiem',[[48,180],[0,140],[117,100],[79,70],[107,12],[51,6]],'Ugotuj groszek. Dokładnie usmaż pokrojonego kurczaka na oleju. Dodaj groszek, ananasa i ugotowany ryż. Dopraw sosem sojowym i smaż, aż całość będzie gorąca.'],
+ ['Makaron ryżowy z tofu i kapustą pekińską',[[92,70],[10,150],[85,120],[28,80],[107,15],[20,15],[51,5]],'Przygotuj makaron według instrukcji. Zrumień tofu na oleju, dodaj paski marchwi i kapusty. Wymieszaj masło orzechowe z sosem sojowym i ciepłą wodą. Połącz z makaronem i warzywami.'],
+ ['Batat z fasolą i awokado',[[77,280],[58,130],[22,65],[29,40],[81,8]],'Przekrój batata wzdłuż i piecz w 200°C około 35–45 minut do miękkości. Rozgnieć lekko środek. Nałóż podgrzaną fasolę, awokado i jogurt. Posyp szczypiorkiem.'],
+ ['Krem z kalafiora i pora',[[73,250],[80,80],[8,120],[2,6],[102,70],[89,60]],'Podduś umytego pora na oliwie, dodaj ziemniaki i kalafior. Zalej wodą do poziomu warzyw i gotuj do miękkości. Zmiksuj z ricottą, dopraw pieprzem i podaj z grzankami z bagietki.'],
+ ['Łazanki z kapustą kiszoną i pieczarkami',[[4,80],[75,170],[56,150],[54,50],[51,10]],'Ugotuj makaron. Na oleju zrumień cebulę z pieczarkami. Dodaj posiekaną kapustę i trochę wody. Duś pod przykryciem do miękkości. Połącz z makaronem i dopraw pieprzem.'],
+ ['Burger z indyka z ogórkiem kiszonym',[[110,150],[46,75],[74,60],[70,35],[106,10],[29,30],[51,5]],'Uformuj kotlet z mięsa i usmaż na oleju do 74°C w środku. Posmaruj podpieczoną bułkę jogurtem z musztardą. Dodaj sałatę, mięso i plasterki ogórka.'],
+ ['Makaron z ricottą i suszonymi pomidorami',[[4,80],[102,100],[82,35],[57,90],[55,4]],'Ugotuj makaron. Podduś posiekane pomidory, czosnek i szpinak z odrobiną wody z gotowania. Dodaj makaron, zdejmij z ognia i wymieszaj z ricottą.'],
+ ['Pizza na picie z salami',[[88,75],[6,50],[112,32],[35,60],[83,25]],'Posmaruj pitę passatą. Nałóż mozzarellę, salami i pokrojone oliwki. Piecz około 8 minut w 210°C, aż ser się roztopi.'],
+ ['Bulgur z burakiem i fetą',[[93,60],[76,160],[97,60],[71,35],[65,15],[2,5]],'Ugotuj kaszę. Pokrój ugotowanego buraka w kostkę. Połącz z kaszą, rukolą, pokruszoną fetą i oliwą. Posyp orzechami.'],
+ ['Cukinia faszerowana wołowiną',[[72,300],[40,130],[84,130],[48,90],[27,20],[54,40]],'Przekrój cukinię i wydrąż środek. Miąższ podsmaż z cebulą i mięsem do pełnego wysmażenia. Dodaj pomidory i ugotowany ryż. Napełnij połówki, posyp serem i piecz w 190°C do miękkości.']
+)
+breakfasts.push(
+ ['Jaglanka z gruszką i cynamonem',[[94,55],[21,180],[114,150],[65,12],[66,8]],'Przepłucz kaszę gorącą wodą. Gotuj na mleku z dodatkiem wody do miękkości. Pod koniec dodaj gruszkę i cynamon. Podaj z miodem i orzechami.'],
+ ['Kasza manna z kakao i bananem',[[96,45],[21,250],[109,8],[18,110],[20,12]],'Wymieszaj kaszę z kakao. Wsypuj powoli do gotującego się mleka i mieszaj do zgęstnienia. Podaj z bananem i masłem orzechowym.'],
+ ['Grzanki z ricottą i dżemem',[[12,70],[102,80],[108,30],[64,10]],'Opiecz chleb, rozsmaruj na nim ricottę i dżem. Posyp posiekanymi migdałami.'],
+ ['Jajka z szynką i szczypiorkiem',[[11,110],[113,45],[81,8],[12,70],[33,5],[86,60]],'Podsmaż pokrojoną szynkę na maśle. Dodaj roztrzepane jajka i mieszaj do ścięcia. Posyp szczypiorkiem, podaj z chlebem i rzodkiewką.'],
+ ['Skyr z granolą i kiwi',[[16,200],[95,45],[115,90],[119,8]],'Wymieszaj skyr z chia i odrobiną wody, odstaw do lodówki na 20 minut. Dodaj obrane kiwi i granolę.']
+)
+evening.push(
+ ['Wrap z hummusem i halloumi',[[45,70],[104,40],[98,60],[70,40],[9,70],[25,70]],'Zrumień plastry halloumi na patelni. Posmaruj tortillę hummusem, dodaj sałatę i warzywa pokrojone w paski. Nałóż ciepły ser i zwiń.'],
+ ['Sałatka grecka',[[13,170],[9,120],[25,90],[97,70],[83,30],[54,25],[2,8]],'Pokrój warzywa i cebulę, dodaj oliwki i fetę. Skrop oliwą i posyp oregano.'],
+ ['Bagietka z camembertem i gruszką',[[89,90],[99,60],[114,75],[71,20],[65,10]],'Na rozkrojonej bagietce ułóż plastry sera i gruszki. Zapiecz w 190°C przez około 7 minut. Dodaj rukolę i orzechy.'],
+ ['Chrupkie kanapki z rzodkiewką',[[87,40],[101,60],[86,70],[81,6],[11,55]],'Ugotuj jajko na twardo i pokrój. Posmaruj pieczywo serkiem, dodaj jajko, rzodkiewkę i szczypiorek.'],
+ ['Sałatka jarzynowa z jogurtem',[[8,120],[28,70],[79,70],[74,60],[11,55],[29,60],[106,8]],'Ugotuj ziemniaki, marchew i groszek, ostudź. Pokrój warzywa, ogórka i jajko ugotowane na twardo. Wymieszaj z jogurtem i musztardą.'],
+ ['Szakszuka z fetą',[[84,220],[11,110],[97,40],[25,70],[54,40],[2,5]],'Na oliwie podsmaż cebulę i paprykę, dodaj pomidory i duś 8 minut. Zrób wgłębienia, wbij jajka i przykryj. Gotuj do ścięcia, posyp fetą.']
+)
+snacks.push(
+ ['Pudding chia z mango',[[119,20],[21,130],[116,100],[118,8]],'Wymieszaj chia z mlekiem, po 10 minutach zamieszaj ponownie. Schładzaj pod przykryciem co najmniej 2 godziny. Nałóż mus z mango i wiórki.'],
+ ['Wafle ryżowe z bananem',[[90,20],[20,18],[18,70]],'Posmaruj wafle masłem orzechowym i ułóż na nich plasterki banana.'],
+ ['Kokosowy skyr z ananasem',[[16,150],[117,110],[118,10]],'Odsącz kawałki ananasa lub pokrój świeży owoc. Wymieszaj ze skyrem i posyp wiórkami.'],
+ ['Krem kakaowy z jogurtem',[[100,80],[16,100],[109,8],[66,10]],'Rozetrzyj kakao z miodem i łyżką ciepłej wody. Dodaj jogurt i skyr, wymieszaj do uzyskania gładkiego kremu.']
+)
 const startSaved=products.length
+// Produkty ze skanera są zapisane bezpośrednio za katalogiem. Przesuń tylko ich odwołania.
+const previousStart=db.catalogSize??70
+if(previousStart<startSaved){
+ const shift=i=>i>=previousStart?Number(i)+startSaved-previousStart:i
+ for(const key of ['starFoods','recentFoods'])if(db[key])db[key]=db[key].map(shift)
+ for(const key of ['lastGrams','unitWeights','pantry','basket','purchased']){
+  if(db[key])db[key]=Object.fromEntries(Object.entries(db[key]).map(([id,v])=>[id.replace(/^\d+/,shift),v]))
+ }
+ function moveItems(items){for(const item of items||[])item[0]=shift(item[0])}
+ for(const [,items] of [...(db.myMeals||[]),...(db.shoppingMeals||[])])moveItems(items)
+ for(const rows of [...Object.values(db.food),...(db.bundles||[]).map(b=>b.rows)]){
+  for(const row of rows){
+   const meta=row[5]
+   if(meta?.product!=null)meta.product=shift(meta.product)
+   moveItems(meta?.items)
+  }
+ }
+ db.catalogSize=startSaved
+ save()
+}
+
 products.push(...db.savedFoods.map(x=>x.row))
 function scanBox(auto=false){
 stopCamera()
@@ -1743,6 +1829,7 @@ function spoonWeight(name,unit){
 let n=norm(name)
 if(/baton|wafle|piernik|pieczywo|pralin|paczki|cukierki|musli|granola|bulecz|pizza|pierogi|kurczak|orzeszki|ciast|herbatnik|wafel|chips|kanapk[i a]|makaron|czekolada |pieczywo|chleb|bulka|cukierk|napoj|lody|croissant|biszkopt|b-ready|biscuit|bar |crisp|cookie/.test(n))return 0
 let rule=[
+[/nasiona chia|wiorki kokosowe/,4],
 [/maslo (z )?orzech|krem orzech|peanut butter|nutella|tahini|pasta (z )?orzech/,5.3],
 [/miod|honey|syrop/,7],
 [/dzem|konfitur|powidl|jam\b/,6.5],
@@ -2555,7 +2642,7 @@ function myKitchen(){
 const pieceDefaults=[]
 // Stałe porcje w katalogu, bez modyfikacji dań zapisanych przez użytkownika.
 for(const book of [breakfasts,recipes,evening,snacks])for(const [,items] of book){
- for(const item of items)if([11,12,27,32,42,45,46,47,55].includes(item[0])){
+ for(const item of items)if([11,12,27,32,42,45,46,47,55,87,88,90,112,113].includes(item[0])){
   const weight=pieceFor(products[item[0]][0])[1]
   const count=Math.max(1,round(item[1]/weight))
   item[1]=+(count*unitList(item[0])[0].weight).toFixed(2)
@@ -2620,7 +2707,22 @@ function fridge(){
  const box=document.getElementById('fridge'),form=box.querySelector('form'),search=form.querySelector('input')
  const rows=box.querySelector('#stockRows'),chosen=box.querySelector('#stockChosen'),note=box.querySelector('#stockNote')
  const aliases=productAliases
- const popular=[11,47,42,27,0,1,4,13,9,21,45,16,2,54,55,8,35,57]
+ const popular=[11,47,42,27,0,1,4,13,9,21,45,16,2,54,55,8,35,57,70,72,97,104]
+ const categories=[
+  ['Warzywa i strączki',[3,5,6,8,9,13,22,23,25,28,54,55,56,57,58,59,...Array.from({length:17},(_,j)=>70+j)]],
+  ['Owoce',[18,19,60,61,62,63,114,115,116,117]],
+  ['Nabiał i jajka',[11,14,16,21,27,29,32,33,34,35,36,37,38,39,97,98,99,100,101,102]],
+  ['Mięso i ryby',[0,7,15,26,30,40,41,42,43,44,110,111,112,113]],
+  ['Pieczywo i tortille',[12,45,46,47,87,88,89,90]],
+  ['Ryż, kasze i makarony',[1,4,17,24,31,48,49,50,91,92,93,94,95,96]],
+  ['Sosy i dodatki',[2,10,20,51,52,53,64,65,66,67,68,69,103,104,105,106,107,108,109,118,119]],
+  ['Zapisane produkty',db.savedFoods.map((_,j)=>startSaved+j)]
+ ]
+ const category=document.createElement('select')
+ category.setAttribute('aria-label','Kategoria produktów')
+ category.innerHTML='<option value="">Wszystkie produkty</option>'+categories.map(([name,ids],i)=>ids.length?`<option value="${i}">${name}</option>`:'').join('')
+ rows.before(category)
+ category.onchange=()=>{paint();rows.scrollTop=0}
  const shortNames={0:'Kurczak',1:'Ryż suchy',4:'Makaron suchy',11:'Jajka',26:'Indyk',45:'Tortilla'}
  const items=products.map(([name],i)=>({i,name:shortNames[i]||name,key:norm(name)})).sort((a,b)=>a.name.localeCompare(b.name,'pl'))
  function matches(q){
@@ -2634,7 +2736,10 @@ function fridge(){
   chosen.innerHTML=selected.length?`<small>Mam w domu · ${selected.length}</small><div class=stockTags>${selected.map(x=>`<button data-remove-stock="${x.i}">${esc(x.name)} ×</button>`).join('')}</div>`:''
   const group=(title,list)=>!list.length?'':`<small>${title}</small><div class=stockTags>${list.map(({i,name})=>`<label data-stock="${i}"><input type=checkbox ${db.pantry[i]?'checked':''}><span>${esc(name)}</span></label>`).join('')}</div>`
   const list=q?matches(q):[]
+  const subset=category.value===''?null:categories[+category.value][1]
+  category.hidden=!!q
   rows.innerHTML=q?(list.length?group('Wybierz produkt',list):'<small>Brak dopasowania. Spróbuj krótszej nazwy.</small>'):
+    subset?(group('Wybierz produkt',items.filter(x=>subset.includes(x.i)&&!db.pantry[x.i]))||'<small>Wszystkie produkty z tej kategorii masz już w domu.</small>'):
     group('Popularne',popular.filter(i=>!db.pantry[i]).map(i=>items.find(x=>x.i===i)))+group('Pozostałe produkty',items.filter(x=>!db.pantry[x.i]&&!popular.includes(x.i)))
   box.querySelector('#stockShop').textContent='Lista zakupów · '+Object.values(db.basket).filter(x=>!x.done).length
  }

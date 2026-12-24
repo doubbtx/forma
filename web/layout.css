@@ -853,3 +853,6 @@ dialog .unitEditor label{display:flex;align-items:center;font-size:14px;gap:6px}
 .recipeActions button{margin:0;font-size:14px;min-width:0;white-space:normal;min-height:44px;height:auto;padding:8px}
 .recipeActions [aria-pressed=true]{border-color:var(--l);background:#26341d;color:var(--l)}
 @media(max-width:370px){#recipeBook .recipeRange{grid-template-columns:minmax(0,1fr)}}
+#fridge select{background:#121415;border:1px solid var(--b);border-radius:12px;padding:10px;color:white;min-height:44px}
+#fridge select[hidden]{display:none}
+#fridge #stockRows{max-height:clamp(128px,calc(85dvh - 425px),32dvh)}

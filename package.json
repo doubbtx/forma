@@ -2,7 +2,7 @@
   "name":"forma",
   "private":true,
   "scripts":{
-    "test":"cd web && node ../tests/setup.cjs && node ../tests/daily.cjs && node ../tests/progress.cjs && node ../tests/burn.cjs && node ../tests/smart.cjs && node ../tests/training-food.cjs && node ../tests/cardio.cjs && node ../tests/menu.cjs && node ../tests/nutrition.cjs && node ../tests/kitchen.cjs",
+    "test":"cd web && node ../tests/setup.cjs && node ../tests/daily.cjs && node ../tests/progress.cjs && node ../tests/burn.cjs && node ../tests/smart.cjs && node ../tests/training-food.cjs && node ../tests/cardio.cjs && node ../tests/menu.cjs && node ../tests/nutrition.cjs && node ../tests/kitchen.cjs && node ../tests/catalog.cjs",
     "sync:ios":"python3 scripts/sync-ios.py"
   },
   "devDependencies":{"jsdom":"24.1.3"}
