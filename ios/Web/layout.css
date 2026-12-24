@@ -642,7 +642,7 @@ dialog label.fitStack:has(#gymChoice){background:none;border:0;padding:0}
 /* Ekran dnia, szybkie akcje i dziennik */
 body{background:radial-gradient(ellipse 75% 420px at 85% 0,#22302166,transparent),#101112;min-height:100vh}
 header{background:#151718}
-.mobileAtlas{display:none}
+.mobileMeal{display:none}
 .tabs .quickPlus,.tabs .quickPlus:hover{background:var(--l);color:#121611;border:0;border-radius:14px;height:44px;padding:0 15px;gap:6px;box-shadow:0 4px 18px #bdf45117}
 .tabs .quickPlus svg{display:block;width:20px}
 .quickGrid button{flex-direction:column;min-height:88px;margin:0}
@@ -705,7 +705,7 @@ button.foodEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-ite
 @media(max-width:720px){
  body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
  nav{padding-block:10px;display:flex;flex-wrap:nowrap;justify-content:space-between}
- .mobileAtlas{display:flex}
+ .mobileMeal{display:flex}
  .phoneTools{gap:6px}
  .phoneTools button{font-size:13px;padding:8px}
  .tabs:not(:empty){position:fixed;inset:auto 0 0;z-index:15;display:grid;grid-template-columns:1fr 1fr .8fr 1.13fr 1fr;align-items:center;background:#17191af7;border-top:1px solid #34393a;box-shadow:0 -8px 26px #0004;backdrop-filter:blur(16px);padding:5px 5px calc(5px + env(safe-area-inset-bottom));gap:0}
@@ -722,7 +722,7 @@ button.foodEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-ite
  .mealGroup>.fitRow{font-size:14px;gap:6px}
 }
 @media(max-width:380px){
- .phoneTools button:not(.mobileAtlas) span{display:none}
+ .phoneTools button:not(.mobileMeal) span{display:none}
  .logo{font-size:25px}
  .mealGroup>.fitRow>svg{display:none}
  .tabs button:not(.quickPlus){font-size:9.5px}
@@ -763,3 +763,76 @@ button.foodEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-ite
 #mealList button small{display:block;color:#b9bdc2;font-weight:400;margin-top:5px}
 #mealList button strong{color:var(--l)}
 @media(max-width:440px){#recipeBook .fitPair{grid-template-columns:1fr}}
+#stockRows{max-height:40dvh;overflow:auto;overscroll-behavior:contain}
+.stockRow{border-bottom:1px solid var(--b)}
+.stockRow label.fitCheck{background:none;border:0;margin:0;gap:8px;cursor:pointer}
+#stockRows input[type=number]{background:#101112;border:1px solid var(--b);border-radius:10px;padding:8px;min-height:42px}
+.dishMatch{border:1px solid var(--b);border-radius:16px;padding:15px;background:#151718;overflow-wrap:anywhere;line-height:1.45}
+.dishMatch>div:not(.fitPair){font-size:14px;color:#d4d7da}
+#fridgeIdeas button,#shopView button,#fridge button{height:auto;white-space:normal;min-height:44px;margin:0}
+.plannedDish{display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+@media(max-width:420px){.dishMatch .fitPair{grid-template-columns:1fr}}
+.mealShortcuts .fridgeOpen{width:100%;border:1px solid #53633a;background:#28311f;color:var(--l)}
+.unitIngredient{display:grid;grid-template-columns:1fr minmax(190px,55%);align-items:start;gap:12px;padding:12px 0;border-bottom:1px solid var(--b);overflow-wrap:anywhere}
+.unitIngredient>b{padding-top:10px}
+.unitLine{display:grid;grid-template-columns:2fr 3fr;gap:8px}
+.unitEditor{min-width:0;padding:2px 0 6px}
+dialog .unitEditor :is(select,input){width:100%;min-width:0;min-height:44px;background:#111314;color:white;border:1px solid var(--b);border-radius:10px;padding:8px;font-size:16px;margin:0}
+dialog .unitEditor details{padding:0;border:0;margin:6px 0 0;background:none}
+dialog .unitEditor summary{font-size:13px;font-weight:400;color:#ceeb9e;cursor:pointer}
+dialog .unitEditor label{display:flex;align-items:center;font-size:14px;gap:6px}
+#fridge .unitFactor{max-width:94px}
+@media(max-width:540px){.unitIngredient{grid-template-columns:minmax(0,1fr);gap:8px}.unitIngredient>b{padding:0}}
+#lookupUnits .unitLine{display:grid;grid-template-columns:2fr 3fr;gap:8px}
+#lookupUnits :is(select,input){width:100%;margin:0;min-width:0;min-height:44px;background:#111314;border:1px solid var(--b);border-radius:10px;padding:8px;font-size:16px}
+#lookupUnits summary{padding:10px 0;color:var(--l);cursor:pointer}
+#portionForm [hidden],.unitEditor [hidden]{display:none}
+[data-pane][hidden],#readyFood>[hidden],#productSource[hidden]{display:none!important}
+.foodNav{display:flex;gap:4px;padding:4px;border-radius:16px;background:#1a1c1e;margin-bottom:16px}
+.foodNav button,.foodAdd>.fitPair button{min-width:0;flex:1;background:transparent;border:0;color:#b9bbbf;min-height:42px}
+.foodNav [aria-pressed=true],.foodAdd>.fitPair [aria-pressed=true]{background:#364328;color:var(--l)}
+.foodAdd>.fitPair{margin-bottom:14px}
+.miniMacros{padding:18px 22px;background:linear-gradient(115deg,#22271f,#191c1b);border:1px solid #333a2e;border-radius:18px;margin-bottom:14px}
+.miniMacros strong{color:var(--l)}
+.miniMacros progress{display:block;width:100%;height:8px;margin-top:8px;accent-color:var(--l)}
+.miniBars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}
+.miniBars b{display:block;margin-top:3px;font-size:14px}
+.moveRow{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;border-top:1px solid var(--b)}
+.moveRow .grip{cursor:grab;touch-action:none;user-select:none;-webkit-touch-callout:none;min-height:48px;color:#acaeb1;width:36px;padding:0;background:none;border:0}
+.moveRow .foodEntry{border:0;min-width:0;padding:10px 0}
+.mealGroup.landing{border-color:var(--l);background:#263319}
+.dragMeal{position:fixed;z-index:100;pointer-events:none;max-width:min(80vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:12px 16px;border-radius:12px;background:var(--l);color:#161815;font-weight:700;box-shadow:0 6px 24px #0008}
+.dinnerMore summary{cursor:pointer;color:var(--l);font-weight:bold}
+@media(min-width:950px){
+ main:has(.foodTop){max-width:980px}
+ .foodTop.top{margin:24px 0 20px}
+ .foodTop.top h1{font-size:44px}
+ .journal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-items:start}
+ .journal>.line,.journal>small{grid-column:1/-1}
+}
+@media(max-width:720px){
+ #tabs .quickPlus{display:none}
+ #tabs .atlasTab{display:flex;grid-area:1/3;align-items:center;justify-content:center;justify-self:center;gap:3px;background:var(--l);color:#141613;border-radius:15px;width:50px;height:50px;min-height:0;padding:0;font-size:10px}
+ #tabs .atlasTab svg{width:22px;height:22px}
+ #tabs .atlasTab.active{box-shadow:0 0 0 3px #c2f95755}
+ .foodTop.top{margin:16px 0 12px;display:flex;align-items:center;gap:6px;flex-direction:row}
+ .foodTop.top h1{font-size:clamp(23px,6.6vw,35px);margin:0}
+ .foodTop .actions button.on{display:none}
+ .foodTop .actions button{min-height:38px;white-space:nowrap;font-size:13px}
+ .foodNav{gap:0;margin-bottom:12px}
+ .foodNav button{padding:0 1px;font-size:clamp(11px,3vw,14px)}
+ .miniMacros,.box.journal{padding:14px}
+ .miniMacros .fitRow,.miniBars b,.miniBars small{font-size:12px}
+ .miniBars{gap:9px}
+ .journal .mealGroup{margin-top:9px}
+ .journal .mealGroup>.fitRow{min-height:48px}
+ .moveRow .foodEntry{font-size:14px}
+ .moveRow .foodEntry b{font-size:12px}
+ .moveRow .foodEntry small{font-size:11px}
+ .moveRow .foodEntry svg{display:none}
+}
+@media(max-width:520px){
+ .burnBox>.line.actions{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
+ .burnBox>.line.actions h3{width:100%;margin:0;word-break:normal;overflow-wrap:normal}
+ .burnBox>.line.actions button{width:100%}
+}

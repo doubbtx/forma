@@ -25,7 +25,7 @@ Odwrotne spięcia brzucha|Bez sprzętu|1|Połóż się na plecach, unieś ugięt
 const groups=['Wszystkie','Klatka piersiowa','Plecy','Nogi','Barki','Ramiona','Brzuch'],days=['Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota','Niedziela'],icon=n=>'<i data-lucide="'+n+'"></i>',icons=()=>lucide.createIcons(),group=i=>i>=60?[5,5,5,1,1,1,1,2,2,3,3,3,4,4,4,6,6][i-60]:i>=27?[3,2,3,3,3,2,5,5,2,3,4,6,4,3,4,5,1,1,2,2,2,3,3,3,4,2,5,5,5,6,6,6,6][i-27]:i>=24?(i===26?2:3):i<9?1:2+Math.floor((i-9)/3),db={likes:[],plan:[],food:{},goal:2000,...JSON.parse(localStorage.forma||"{}")},save=()=>localStorage.forma=JSON.stringify(db),unit=i=>i===22?'sek.':'powt.',esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;'),options=d=>days.map((x,j)=>`<option value="${j}" ${j===d?'selected':''}>${x}</option>`).join('')
 let newerTab=false,page=5,g=1,q='',day=(new Date().getDay()+6)%7,timer
 function msg(t){toast.innerText=t;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,2400)}
-function go(n){if(n!==5)pauseCardio();cardioPreview=false;selectedPart='';page=n;q='';g=n===3?0:1;render();scrollTo(0,0)}
+function go(n){foodView=0;mealSlot=undefined;if(n!==5)pauseCardio();cardioPreview=false;selectedPart='';page=n;q='';g=n===3?0:1;render();scrollTo(0,0)}
 function render(){
 tabs.innerHTML=[[5,'Dzisiaj','sun'],[0,'Atlas','dumbbell'],[1,'Mój plan','calendar-days'],[6,'Dodaj','plus'],[2,'Odżywianie','apple'],[4,'Postępy','chart-no-axes-combined']].map(([id,title,symbol])=>`<button aria-label="${title}" class="${id===6?'quickPlus':id===0?(page===0?'atlasTab active':'atlasTab'):page===id?'active':''}" onclick="${id===6?'quickAdd()':'go('+id+')'}">${icon(symbol)}${title}</button>`).join('')
 fav.innerHTML=icon('heart');fav.classList.toggle('liked',page===3)
@@ -178,6 +178,7 @@ function editSession(id){
  document.getElementById('sessionEdit').onsubmit=e=>{
   e.preventDefault()
   const f=e.target.elements,dt=f.dt.value
+  if(dt!==date&&db.sessions.some(([d])=>d===dt)&&!workoutFor(dt)&&!confirm('Ten dzień ma już trening. Zapisać jako osobny?'))return
   if(w?.guided){
    if(dt!==date&&workoutFor(dt))return alert('Ten dzień ma już trening z seriami. Wybierz inną datę.')
    w.date=dt;w.until=0
@@ -355,22 +356,85 @@ const macros=x=>`B ${x[2]??'–'} g · T ${x[3]??'–'} g · W ${x[4]??'–'} g`
 nutrients=items=>[1,2,3,4].map(j=>items.reduce((s,[i,g])=>s+products[i][j]*g/100,0)).map((v,i)=>i?round(v*10)/10:round(v))
 const mealNames=['Śniadanie','Obiad','Kolacja','Przekąski']
 const mealIcons=['sunrise','utensils','moon','apple']
-let mealSlot,slotDay
+let mealSlot,slotDay,foodView=0
+function slotForHour(h){return h<11?0:h<13?3:h<17?1:h<18?3:h<22?2:3}
 function currentSlot(){
- if(slotDay!==today()){
-  slotDay=today()
-  const h=new Date().getHours()
-  mealSlot=h<11?0:h<17?1:h<22?2:3
- }
- return mealSlot
+ return slotDay===today()&&mealSlot!=null?mealSlot:slotForHour(new Date().getHours())
 }
 function mealPicker(slot=currentSlot()){
  return `<label class="mealPicker">Posiłek<select name=slot>${mealNames.map((name,i)=>`<option value="${i}" ${slot===i?'selected':''}>${name}</option>`).join('')}</select></label>`
 }
-function openFood(slot=currentSlot()){
+function openFood(slot){
+ if(db.setupPending)return
  if(modal.open)modal.close()
- currentSlot();mealSlot=slot
- go(2);document.getElementById('foodSearch').openMenu('')
+ if(page!==2)go(2)
+ mealSlot=slot??slotForHour(new Date().getHours());slotDay=today()
+ showFood(1)
+}
+function showFood(n){
+ foodView=n
+ if(n!==1)mealSlot=undefined
+ if(n===1)document.querySelector('#readyFood select[name=slot]').value=currentSlot()
+ app.querySelectorAll('[data-pane]').forEach(x=>x.hidden=+x.dataset.pane!==n)
+ app.querySelectorAll('[data-nav]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.nav===n)))
+ scrollTo(0,0)
+}
+function foodHead(sum){
+ const target=macroTargets(dailyEnergy().goal)
+ return `<div class="top line foodTop"><h1>Moje <span>odżywianie</span></h1><div class="row actions"><button onclick="scanBox(true)">${icon('scan-line')} Skanuj</button><button class=on onclick="openFood()">+ Posiłek</button></div></div>
+ <div class=foodNav>${['Dziennik','Dodaj','Kuchnia','Bilans','Historia'].map((name,i)=>`<button data-nav="${i}" onclick="${i===1?'openFood()':'showFood('+i+')'}" aria-pressed="${foodView===i}">${name}</button>`).join('')}</div>
+ <div data-pane=0 class=miniMacros>
+ <div class=fitRow><b>${round(sum[0])} / ${target[0]} kcal</b><strong>${round(Math.abs(remaining))} ${remaining<0?'ponad cel':'zostało'}</strong></div>
+ <progress max="${target[0]}" value="${sum[0]}"></progress>
+ <div class=miniBars>${[1,2,3].map(i=>`<div><small>${['','Białko','Tłuszcze','Węgle'][i]}</small><b>${round(sum[i])} / ${target[i]} g</b><progress style="accent-color:${colors[i]}" max="${target[i]}" value="${sum[i]}"></progress></div>`).join('')}</div></div>`
+}
+function moveEntry(index,k){
+ const row=log[index]
+ if(!row||k<0||k>3||dayKey(today())!==app.querySelector('.journal')?.dataset.date)return
+ log[index]=stamp(row,k)
+ save();render();msg('Przeniesiono · '+mealNames[k])
+}
+function moveMenu(i){
+ popup('Przenieś do',`<div class=fitStack><b>${esc(log[i][0])}</b>${mealNames.map((name,k)=>`<button ${log[i][5]?.slot===k?'disabled':''} onclick="modal.close();moveEntry(${i},${k})">${name}</button>`).join('')}</div>`)
+}
+function bindJournal(){
+ const journal=app.querySelector('.journal')
+ journal.onpointerdown=e=>{
+  const handle=e.target.closest('[data-move]')
+  if(!handle||e.button!==0||!e.isPrimary)return
+  const i=+handle.dataset.move,x=e.clientX,y=e.clientY
+  let ghost,target,frame,px=x,py=y
+  function aim(){
+   const dest=document.elementFromPoint(px,py)?.closest('[data-drop]')
+   if(target!==dest){target?.classList.remove('landing');target=dest;target?.classList.add('landing')}
+  }
+  function follow(){
+   const speed=py<110?-10:py>innerHeight-115?10:0
+   if(speed){window.scrollBy(0,speed);aim()}
+   frame=requestAnimationFrame(follow)
+  }
+  handle.setPointerCapture(e.pointerId)
+  handle.onpointermove=m=>{
+   px=m.clientX;py=m.clientY
+   if(!ghost&&Math.hypot(px-x,py-y)<6)return
+   if(!ghost){
+    ghost=document.createElement('div')
+    ghost.className='dragMeal';ghost.textContent=log[i][0]
+    document.body.append(ghost);follow()
+   }
+   ghost.style.top=Math.max(0,py-55)+'px'
+   ghost.style.left=Math.max(4,Math.min(innerWidth-ghost.offsetWidth-4,px-90))+'px'
+   aim()
+  }
+  function finish(ev){
+   handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=handle.onpointermove=null
+   cancelAnimationFrame(frame);ghost?.remove();target?.classList.remove('landing')
+   if(ev.type!=='pointerup')return
+   if(!ghost)moveMenu(i)
+   else if(target&&target!==handle.closest('[data-drop]'))moveEntry(i,+target.dataset.drop)
+  }
+  handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=finish
+ }
 }
 function stamp(row,slot=currentSlot()){
  const copy=row.slice(0,5)
@@ -381,9 +445,9 @@ function mealGroups(){
  return [...mealNames,'Bez kategorii'].map((name,k)=>{
   const rows=log.map((x,i)=>({x,i})).filter(({x})=>(x[5]?.slot??4)===k)
   if(k===4&&!rows.length)return ''
-  return `<section class=mealGroup><div class=fitRow>${icon(mealIcons[k]||'clock')}<b>${name}</b><small>${totals(rows.map(v=>v.x))[0]} kcal</small>
+  return `<section class=mealGroup ${k<4?'data-drop='+k:''}><div class=fitRow>${icon(mealIcons[k]||'clock')}<b>${name}</b><small>${totals(rows.map(v=>v.x))[0]} kcal</small>
   ${k<4?`<button aria-label="Dodaj · ${name}" onclick="openFood(${k})">+</button>`:''}</div>
-  ${rows.map(({x,i})=>`<button class=foodEntry onclick="editFood('${today()}',${i})"><span>${esc(x[0])}<small>${macros(x)}</small></span><b>${x[1]} kcal ${icon('pencil')}</b></button>${mealDetails(x)}`).join('')}</section>`
+  ${rows.map(({x,i})=>`<div class=moveRow><button class=grip data-move="${i}" aria-label="Przenieś wpis ${i+1}" onclick="if(!event.detail)moveMenu(${i})">${icon('grip-vertical')}</button><button class=foodEntry onclick="editFood('${today()}',${i})"><span>${esc(x[0])}<small>${macros(x)}</small></span><b>${x[1]} kcal ${icon('pencil')}</b></button></div>${mealDetails(x)}`).join('')}</section>`
  }).join('')
 }
 function editFood(date,index){
@@ -397,6 +461,12 @@ function editFood(date,index){
  const f=document.getElementById('editFood'),el=f.elements
  el.title.value=m.baseName||row[0]
  el.qty.oninput=()=>{for(let j=0;j<4;j++)el['v'+j].value=round((row[j+1]||0)*+el.qty.value/base*(j?10:1))/(j?10:1)}
+ if(grams&&products[m.product]&&foodUnit(m.product)===m.unit){
+  el.qty.closest('label').style.display='none'
+  const control=unitEditor(m.product,grams,v=>{el.qty.value=v;el.qty.oninput()})
+  control.querySelector('.unitQty').min=.001
+  el.qty.closest('label').after(control)
+ }
  function finish(){
   if(db.completeMeals)delete db.completeMeals[date]
   save();modal.close();render()
@@ -406,19 +476,26 @@ function editFood(date,index){
   e.preventDefault()
   const value=+el.qty.value,meta={...m,baseName:el.title.value.trim(),slot:+el.slot.value}
   if(!meta.baseName)return
-  if(grams)meta.grams=value
+  if(grams){
+   meta.grams=value
+   if(m.product!=null&&date===today())(db.lastGrams??={})[m.product]=value
+  }
   else meta.amount=value
   if(meta.items)meta.portions=m.portions*base/value
-  const name=meta.baseName+(grams?' '+value+' '+m.unit:value===1?'':' × '+value.toLocaleString('pl-PL'))
+  const name=meta.baseName+(grams?(products[m.product]&&unitList(m.product).length?' · '+displayAmount(m.product,value):' '+value+' '+m.unit):value===1?'':' × '+value.toLocaleString('pl-PL'))
   rows[index]=[name,...[0,1,2,3].map(j=>+el['v'+j].value),meta]
   finish()
  }
  f.querySelector('#deleteFood').onclick=()=>{if(confirm('Usunąć ten wpis?')){rows.splice(index,1);finish()}}
 }
+function foodDates(){
+ const order=k=>k.split('.').reverse().map(v=>v.padStart(2,'0')).join('')
+ return Object.keys(db.food).filter(k=>db.food[k].length).sort((a,b)=>order(b).localeCompare(order(a)))
+}
 function frequentFoods(){
  const counts=new Map()
- for(const rows of Object.values(db.food).reverse())for(const x of rows.slice().reverse()){
-  const key=x[0]+'|'+x[1]
+ for(const date of foodDates())for(const x of db.food[date].slice().reverse()){
+  const key=JSON.stringify(x.slice(0,5))
   const entry=counts.get(key)||{x,count:0}
   entry.count++;counts.set(key,entry)
  }
@@ -427,11 +504,11 @@ function frequentFoods(){
 function repeatFood(j){add(frequentFoods()[j].x)}
 function quickShelf(){
  const frequent=frequentFoods()
- return `<button class=bookOpen onclick="cookbook()">${icon("book-open")} Książka przepisów</button><div class=fitRow><button onclick="bundleBox()">${icon('layers')} Zestawy · ${db.bundles?.length||0}</button><button onclick="dinnerBox()">${icon('moon')} Dobierz kolację</button></div>
+ return `<button class=fridgeOpen onclick="fridge()">${icon("refrigerator")} Co mam w lodówce?</button><button class=bookOpen onclick="cookbook()">${icon("book-open")} Książka przepisów</button><div class=fitRow><button onclick="bundleBox()">${icon('layers')} Zestawy · ${db.bundles?.length||0}</button><button onclick="dinnerBox()">${icon('moon')} Dobierz kolację</button></div>
  ${frequent.length?`<details class=frequent><summary>Często wybierane · dodaj jednym kliknięciem</summary>${frequent.map(({x,count},j)=>`<button class=foodEntry onclick="repeatFood(${j})"><span>${esc(x[0])}<small>${x[1]} kcal · użyto ${count} razy</small></span><b>+</b></button>`).join('')}</details>`:''}`
 }
 function bundleBox(){
- const sets=db.bundles||[],sources=Object.keys(db.food).filter(k=>db.food[k].length).reverse()
+ const sets=db.bundles||[],sources=foodDates()
  popup('Moje zestawy',`<div class=fitStack>${mealPicker()}
  ${sets.map(({name,rows},i)=>`<details><summary>${esc(name)} · ${totals(rows)[0]} kcal</summary><p>${rows.map(x=>esc(x[0])).join(' · ')}</p><div class=fitRow><button class=on onclick="useBundle(${i})">Dodaj cały zestaw</button><button onclick="if(confirm('Usunąć zestaw?')){db.bundles.splice(${i},1);save();render();bundleBox()}">Usuń</button></div></details>`).join('')}
  <h3>Nowy zestaw</h3>${sources.length?`<small>Wybierz zapisane pozycje z jednego dnia.</small><form class=fitStack id=bundleEdit><input name=title required maxlength=65 placeholder="Np. Śniadanie do pracy"><select name=source aria-label="Dzień">${sources.map((d,i)=>`<option value="${i}" ${d===dayKey(today())?'selected':''}>${esc(d)}</option>`).join('')}</select><div></div><button class=on>Zapisz zestaw</button></form>`:'<p>Najpierw dodaj składniki do dziennika.</p>'}</div>`)
@@ -448,6 +525,7 @@ function bundleBox(){
  }
 }
 function useBundle(i){
+ foodView=0;mealSlot=undefined
  const slot=+modal.querySelector('[name=slot]').value
  snapshotEnergy();(db.food[dayKey(today())]??=[]).push(...db.bundles[i].rows.map(x=>stamp(x,slot)))
  save();modal.close();render();msg('Dodano zestaw · '+mealNames[slot])
@@ -465,7 +543,7 @@ function dinnerBox(){
  const ideas=evening.filter(eligibleMeal).map(([name,items,recipe])=>{
   let best
   for(let f=.5;f<=1.75;f+=.125){
-   const qty=items.map(([i,g])=>[i,round(g*f)]),v=nutrients(qty)
+   const qty=items.map(([i,g])=>[i,recipeAmount(i,g*f)]),v=nutrients(qty)
    const score=v.reduce((s,n,i)=>s+(i?1:2)*Math.abs(n-left[i])/Math.max(left[i],goal[i]*.05),0)+(v[0]>left[0]?10:0)
    if(!best||best.score>score)best={score,meal:[name,qty,recipe],v}
   }
@@ -526,10 +604,11 @@ function foodPhoto(button,url){
 }
 
 function add(row,i,slot=currentSlot()){
+ foodView=0;mealSlot=undefined
  row=stamp(row,slot)
- if(i!=null&&row[5].grams)(db.lastGrams??={})[i]=row[5].grams
+ if(i!=null&&row[5].grams){row[5].product=i;(db.lastGrams??={})[i]=row[5].grams}
 if(i!=null)db.recentFoods=[i,...(db.recentFoods||[]).filter(j=>j!==i)].slice(0,6)
-snapshotEnergy();(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();msg('Dodano · '+mealNames[slot])}
+snapshotEnergy();(db.food[new Date().toLocaleDateString('pl-PL')]??=[]).push(row);save();render();if(page===2)scrollTo(0,0);msg('Dodano · '+mealNames[slot])}
 const activityLevels=[
  ['Siedząca',1.2,'Większość dnia siedzisz, mało chodzisz i rzadko ćwiczysz.'],
  ['Lekka',1.375,'Pracujesz głównie na siedząco i regularnie spacerujesz lub robisz 1–3 lekkie treningi w tygodniu.'],
@@ -843,7 +922,7 @@ function menuMatches(q){
 }
 function restaurantPortion({chain,row}){
  const gram=chain.grams,baseName=chain.name+' · '+row[0]
- popup('Twoja porcja',`<div class=fitStack><small>${chain.name} · ${chain.source||'Polska'}</small><h3>${esc(row[0])}</h3>
+popup('Twoja porcja',`<div class=fitStack><small>${chain.name} · ${chain.source||'Polska'}</small><h3>${esc(row[0])}</h3>
  <small>${gram?'100 g':'1 porcja'} · ${row[1]} kcal · ${macros(row)}</small>
  <form id=menuServing class=fitStack>${mealPicker()}<label class=fitStack>${gram?'Ilość (g)':'Liczba porcji'}<input type=number name=count min=0.01 max="${gram?5000:50}" step=any required inputmode=decimal value="${gram?100:1}"></label>
  <div class=fitRow>${(gram?[50,100,150,200]:[.25,.5,1,2]).map((x,i)=>`<button type=button data-count="${x}">${gram?x+' g':['¼','½','1','2'][i]}</button>`).join('')}</div>
@@ -992,7 +1071,7 @@ function bindFoodSearch(){
   online.insertAdjacentHTML('afterbegin','<small>Open Food Facts · '+(items.length?'produkty z pełnym makro':'brak pełnych wyników. Spróbuj innej nazwy lub zeskanuj kod.')+'</small>')
 
  }
- document.querySelector('#readyFood select[name=slot]').onchange=e=>{mealSlot=+e.target.value}
+ document.querySelector('#readyFood select[name=slot]').onchange=e=>{slotDay=today();mealSlot=+e.target.value}
  input.oninput=showLocal
  document.querySelectorAll('#readyFood .fitRow button').forEach(b=>b.onclick=()=>{input.value=b.textContent;showLocal()})
  form.onsubmit=e=>{e.preventDefault();clearTimeout(pending);return search()}
@@ -1030,37 +1109,57 @@ function bindFoodSearch(){
    if(controller===request&&form.isConnected)online.textContent='Baza online nie odpowiada. Spróbuj za chwilę lub użyj skanera. Menu restauracji działa też offline.'
   }finally{clearTimeout(timeout);if(controller===request)request=null}
  }
- form.openMenu=q=>{input.value=q;showLocal();input.focus();form.scrollIntoView({block:'center'})}
+ form.openMenu=q=>{showFood(1);input.value=q;showLocal();input.focus();form.scrollIntoView({block:'center'})}
  showLocal()
 }
 
+function selectFoodSource(i){
+ const ready=document.getElementById('readyFood')
+ for(const child of ready.children)if(!child.classList.contains('mealPicker'))child.hidden=!!i
+ document.getElementById('productSource').hidden=!i
+ app.querySelectorAll('.foodAdd>.fitPair button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+}
 function food(){
 let date=new Date().toLocaleDateString('pl-PL');log=db.food[date]??=[]
 let sums=[1,2,3,4].map(j=>round(log.reduce((s,x)=>s+(x[j]||0),0)*10)/10)
 remaining=dailyEnergy().goal-sums[0]
-app.innerHTML=`<div class="top line"><h1>Moje <span>odżywianie</span></h1><div class="row actions"><button onclick="calculator()">Oblicz cel</button><button class=on onclick="scanBox(true)">${icon('scan-line')} Skanuj kod</button></div></div>
-${readyFoodBox()}<section class="box fitStack mealShortcuts">${quickShelf()}</section><div class="dash"><section class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
-${burnPanel()}<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();resetSmart();db.flexKcal=false;db.goal=+this.goal.value;snapshotEnergy();save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section><section class="box history" id=historyBox>${historyChart()}</section></div>
-${foodTools()}<div class="split diary"><div class="box journal"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>${mealGroups()}</div>
-<div class=box><h3>Baza produktów</h3><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
-<div id=foodShelf>${foodShelf()}</div><form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><button type=button class=wide id=moreFoods hidden onclick="document.getElementById('foodSearch').openMenu(lookup.querySelector('input').value)">Szukaj w menu i online</button><select class=wide id=prod aria-label="Produkt" required onchange="rememberPortion()"></select><button type=button class=wide id=starProduct onclick="toggleProduct()"></button>${field('grams','<span id=gramUnit>Porcja (g)</span>',100,1,5000)}<div id=amount></div><button class=on>+ Dodaj produkt</button></form>
-<details><summary>Wpisz własny posiłek</summary><form class=fields id=manual><input class=wide name=title placeholder="Nazwa posiłku" required>${field('cal','Kalorie', '',1)}${field('protein','Białko (g)',0,0,1000,.1)}${field('fat','Tłuszcze (g)',0,0,1000,.1)}${field('carb','Węglowodany (g)',0,0,1000,.1)}<button>Dodaj posiłek</button></form></details></div></div>
-<div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook(1)">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;db.veggie=veggie;save();suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div><footer>Plan i dziennik są zapisane lokalnie w tej przeglądarce.</footer>`
+const pane=n=>'data-pane='+n+(foodView===n?'':' hidden')
+app.innerHTML=foodHead(sums)+`
+<section ${pane(0)} class="box journal" data-date="${date}"><div class=line><h3>Dziennik posiłków</h3><span class=count>${log.length}</span></div>
+${log.length?'<small>Przeciągnij wpis za uchwyt lub dotknij go, żeby przenieść.</small>':''}
+${mealGroups()}</section>
+<section ${pane(1)} class=foodAdd>
+<div class=fitPair><button onclick="selectFoodSource(0)" aria-pressed=true>Menu i online</button><button onclick="selectFoodSource(1)" aria-pressed=false>Moje produkty</button></div>
+${readyFoodBox()}
+<div id=productSource hidden><div class=box><p>Wartości orientacyjne. Waż składniki przed obróbką, chyba że podano inaczej.</p>
+<div id=foodShelf>${foodShelf()}</div><form class=fields id=lookup><input class=wide type=search aria-label="Wyszukaj produkt" placeholder="Szukaj produktu…" oninput="findProduct(this.value)"><button type=button class=wide id=moreFoods hidden onclick="selectFoodSource(0);document.getElementById('foodSearch').openMenu(lookup.querySelector('input').value)">Szukaj w menu i online</button><select class=wide id=prod aria-label="Produkt" required onchange="rememberPortion()"></select><button type=button class=wide id=starProduct onclick="toggleProduct()"></button><input type=hidden name=grams><div class=wide id=lookupUnits></div><div id=amount></div><button class=on>+ Dodaj produkt</button></form>
+<details><summary>Wpisz własny posiłek</summary><form class=fields id=manual><input class=wide name=title placeholder="Nazwa posiłku" required>${field('cal','Kalorie', '',1)}${field('protein','Białko (g)',0,0,1000,.1)}${field('fat','Tłuszcze (g)',0,0,1000,.1)}${field('carb','Węglowodany (g)',0,0,1000,.1)}<button>Dodaj posiłek</button></form></details></div></div></section>
+<section ${pane(2)}><section class="box fitStack mealShortcuts">${quickShelf()}</section>${foodTools()}
+<details class="box dinnerMore"><summary>Propozycje obiadów i wykluczenia</summary><div class="line actions dinner"><h2>Obiad na dziś</h2><button class=on onclick="cookbook(1)">Wszystkie obiady</button><button onclick="dislikes()">Wykluczenia (${db.avoid.length})</button><div class="row actions"><select aria-label="Dieta" onchange="veggie=!!+this.value;db.veggie=veggie;save();suggest()"><option value=0>Wszystkie</option><option value=1 ${veggie?'selected':''}>Wegetariańskie</option></select><button id=moreIdeas onclick="suggest(true)">Inne propozycje</button></div></div><p id=hint></p><div id=ideas class=grid></div></details></section>
+<section ${pane(3)} class="box summaryBox">${rings(sums,dailyEnergy().goal,log,date)}
+<button onclick="calculator()">Oblicz cel</button>${burnPanel()}<details><summary>Ustaw własny cel kcal</summary><form onsubmit="event.preventDefault();resetSmart();db.flexKcal=false;db.goal=+this.goal.value;snapshotEnergy();save();render()"><input name=goal type=number min=1 required value="${db.goal}"><button>Zapisz</button></form></details></section>
+<section ${pane(4)} class="box history" id=historyBox>${historyChart()}</section>`
+app.querySelector('.miniMacros').hidden=foodView!==0
+bindJournal()
 bindFoodSearch();findProduct('');lookup.elements.grams.oninput=measure
-lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;add([products[i][0]+' '+g+' '+(db.savedFoods[i-startSaved]?.pack?.unit||'g'),...nutrients([[i,g]]),{baseName:products[i][0],grams:g,unit:foodUnit(i)}],i)}
+lookup.onsubmit=e=>{e.preventDefault();let i=+prod.value,g=+lookup.elements.grams.value;if(!prod.value||!(g>0&&g<=5000))return msg('Wybierz produkt i wpisz porcję do 5000 g lub ml');add([products[i][0]+' · '+displayAmount(i,g),...nutrients([[i,g]]),{baseName:products[i][0],grams:g,unit:foodUnit(i)}],i)}
 manual.onsubmit=e=>{e.preventDefault();let [n,...v]=new FormData(e.target).values();add([n,...v.map(Number)])};suggest()}
 function findProduct(q){
 document.getElementById('moreFoods').hidden=!q.trim()
 prod.innerHTML=products.map(([n],i)=>foodWords(n).includes(foodWords(q))?`<option value="${i}">${esc(n)}</option>`:'').join('');rememberPortion()}
 function rememberPortion(){
- lookup.elements.grams.value=db.lastGrams?.[+prod.value]||100
+ const i=+prod.value,holder=lookup.querySelector('#lookupUnits')
+ holder.replaceChildren()
+ const initial=prod.value?db.lastGrams?.[i]||unitList(i)[0]?.weight||100:0
+ lookup.elements.grams.value=initial
+ if(prod.value)holder.append(unitEditor(i,initial,v=>{lookup.elements.grams.value=v;measure()}))
  measure()
 }
 function measure(){
 const star=document.getElementById('starProduct')
 star.disabled=!prod.value
 star.textContent=db.starFoods.includes(+prod.value)?'★ Usuń z ulubionych':'☆ Dodaj do ulubionych'
-if(typeof gramUnit!=='undefined')gramUnit.innerText='Porcja ('+(db.savedFoods[+prod.value-startSaved]?.pack?.unit||'g')+')';let g=+lookup.elements.grams.value;if(!prod.value||!g){amount.innerText='Wybierz produkt i gramaturę';return}let x=['',...nutrients([[+prod.value,g]])];amount.innerHTML=`<strong>${x[1]} kcal</strong><br><small>${macros(x)}</small>`}
+let g=+lookup.elements.grams.value;if(!prod.value||!g){amount.innerText='Wybierz produkt i gramaturę';return}let x=['',...nutrients([[+prod.value,g]])];amount.innerHTML=`<strong>${x[1]} kcal</strong><br><small>${macros(x)}</small>`}
 recipes.push(
 ['Wrap z indykiem i awokado',[[45,70],[26,140],[22,60],[9,60],[29,40],[2,5]],'Usmaż indyka na oliwie do pełnego ścięcia. Posmaruj tortillę jogurtem, dodaj mięso, ogórek i awokado. Zwiń.'],
 ['Wrap z jajkiem i szpinakiem',[[45,65],[11,110],[57,60],[13,90],[27,25],[33,5]],'Podduś szpinak na maśle, dodaj jajka i smaż do ścięcia. Przełóż na tortillę, dodaj pomidor i ser, zwiń.'],
@@ -1107,7 +1206,7 @@ evening.push(
  ['Omlet z mozzarellą i pomidorem',[[11,110],[35,50],[13,100],[57,40],[2,4]],'Podduś szpinak i pomidora na oliwie. Wlej roztrzepane jajka, dodaj mozzarellę i smaż pod przykryciem do ścięcia jajek.'],
  ['Pasta z czerwonej fasoli na grzankach',[[58,130],[12,75],[55,3],[2,6],[25,100]],'Zblenduj ugotowaną fasolę z oliwą, czosnkiem i odrobiną wody. Posmaruj grzanki i dodaj paski papryki.'],
  ['Kuskus z serkiem i warzywami',[[49,50],[37,150],[9,80],[25,90],[59,40]],'Przygotuj kuskus według instrukcji. Przestudź i wymieszaj z serkiem, odsączoną kukurydzą i pokrojonymi warzywami.'],
- ['Tosty z indykiem i serem',[[47,85],[26,100],[27,30],[13,70],[51,4]],'Cienkie plastry indyka dokładnie usmaż na oleju. Włóż między kromki z serem i pomidorem, zapiecz w opiekaczu.'],
+ ['Tosty z indykiem i serem',[[47,80],[26,100],[27,40],[13,70],[51,4.5]],'Cienkie plastry indyka dokładnie usmaż na oleju. Włóż między kromki z serem i pomidorem, zapiecz w opiekaczu.'],
  ['Makaron na słodko z malinami',[[4,65],[14,100],[29,50],[63,110],[66,8]],'Ugotuj makaron. Rozgnieć twaróg z jogurtem i miodem. Wymieszaj z makaronem i dodaj maliny.']
 )
 const breakfasts=[
@@ -1162,11 +1261,86 @@ return [name,...nutrients(active.map(([i,g])=>[i,g/portions])),{items:active,por
 function mealDetails(x){
 if(!x[5]?.items)return ''
 let {items,portions}=x[5]
-return `<details class=mealDetails><summary>Skład porcji</summary><small>${items.map(([i,g])=>esc(products[i][0])+' · '+(g/portions).toLocaleString('pl-PL',{maximumFractionDigits:2})+' '+foodUnit(i)).join('<br>')}</small></details>`}
-function foodUnit(i){return db.savedFoods[i-startSaved]?.pack?.unit||'g'}
+return `<details class=mealDetails><summary>Skład porcji</summary><small>${items.map(([i,g])=>esc(products[i][0])+' · '+displayAmount(i,g/portions)).join('<br>')}</small></details>`}
+function foodUnit(i){return [21,38,39].includes(+i)?'ml':db.savedFoods[i-startSaved]?.pack?.unit||'g'}
+// Gramatura pozostaje wspólną podstawą makro, zapasów i zakupów.
+db.unitWeights??={}
+function pieceFor(name){
+ const n=norm(name)
+ if(/kanapk|salatk|pizza|burger|zapiekank|z szynk|z serem|tosty z|sos |smarow|tart[y a]|mielon|gotowe danie/.test(n))return
+ if(/\b(chleb|pieczywo|bread)\b/.test(n))return ['kromka',/tostow/.test(n)?25:/zytni/.test(n)?35:40,'kromki','kromek']
+ if(/szynk|poledwica drobiowa|mortadel|salami|boczek.*plastr|wedlina/.test(n))return ['plaster',/salami/.test(n)?8:15,'plastry','plastrów']
+ if(/gouda|cheddar|edam|ser zolty|ser.*plastr/.test(n))return ['plaster',20,'plastry','plastrów']
+ if(/czosnek/.test(n))return ['ząbek',4,'ząbki','ząbków']
+ if(/czekolada mleczna/.test(n))return ['kostka',6,'kostki','kostek']
+ const units=[[/^jaj(k|a)/,55],[/^bulka|kajzerka/,75],[/^tortill|^wrap pszenny/,70],[/^banan$/,110],[/^jablko$/,150],[/^awokado$/,140],[/^pomarancza$/,160],[/^pomidor$/,140],[/^ogorek$/,180],[/^marchew$/,80],[/^cebula$/,100],[/^papryka$/,160],[/^ziemniaki$/,100],[/^pieczarki$/,20],[/^kielbasa slaska$/,100]]
+ const match=units.find(([re])=>re.test(n))
+ if(match)return ['sztuka',match[1],'sztuki','sztuk']
+}
+function unitList(i){
+ const name=products[i][0],unit=foodUnit(i),piece=unit==='g'&&pieceFor(name)
+ const spoon=spoonWeight(name,unit)
+ const options=piece?[piece]:[]
+ if(spoon)options.push(['łyżeczka',spoon,'łyżeczki','łyżeczek'],['łyżka',round(spoon*30)/10,'łyżki','łyżek'])
+ return options.map(([label,weight,few,many])=>({label,weight:db.unitWeights[i+'-'+label]||weight,few,many}))
+}
+function recipeAmount(i,g){
+ if(![11,12,27,32,42,45,46,47,55].includes(i))return Math.max(1,round(g))
+ const weight=unitList(i)[0].weight
+ return +((Math.max(1,round(g/weight))*weight).toFixed(2))
+}
+function unitCount(n,u){
+ const v=+n.toFixed(2),plural=Number.isInteger(v)&&v%10>=2&&v%10<=4&&!(v%100>=12&&v%100<=14)
+ return v.toLocaleString('pl-PL')+' '+(v===1?u.label:plural||!Number.isInteger(v)?u.few:u.many)
+}
+function displayAmount(i,g){
+ const u=unitList(i)[0],base=g.toLocaleString('pl-PL',{maximumFractionDigits:2})+' '+foodUnit(i)
+ return u&&g>0&&g/u.weight>=.01&&g/u.weight<=(u.label.startsWith('łyż')?6:30)?'ok. '+unitCount(g/u.weight,u)+' ('+base+')':base
+}
+function unitEditor(i,g,onValue,optional=false){
+ const options=unitList(i),base=foodUnit(i)
+ const box=document.createElement('div')
+ box.className='unitEditor'
+ const chosen=options.findIndex(u=>!u.label.startsWith('łyż')||g===null||g/u.weight<=3)
+ box.innerHTML=`<div class=unitLine><input class=unitQty type=number min=0 step=any inputmode=decimal ${optional?'placeholder="Mam"':'required'}>
+ <select aria-label="Jednostka">${options.map((u,j)=>`<option value="${j}">${u.label}</option>`).join('')}<option value="-1">${base}</option></select></div>
+ <details><summary></summary><label>Waga jednej miary (${base})<input class=unitFactor type=number min=0.01 max=10000 step=any inputmode=decimal></label></details>`
+ const qty=box.querySelector('.unitQty'),mode=box.querySelector('select'),factor=box.querySelector('.unitFactor'),detail=box.querySelector('details')
+ qty.setAttribute('aria-label','Ilość · '+products[i][0])
+ mode.value=chosen
+ mode.disabled=!options.length
+ function hint(){
+  const u=options[+mode.value]
+  detail.hidden=!u
+  if(u)box.querySelector('summary').textContent=(g===null?'':('≈ '+g.toLocaleString('pl-PL')+' '+base+' · '))+'1 '+u.label+' ≈ '+u.weight.toLocaleString('pl-PL')+' '+base+' · Zmień'
+ }
+ function sync(){
+  const u=options[+mode.value]
+  factor.disabled=!u
+  factor.value=u?.weight||''
+  qty.value=g===null?'':+(g/(u?.weight||1)).toFixed(2)
+  hint()
+ }
+ function change(){
+  g=qty.value===''&&optional?null:round(+qty.value*(options[+mode.value]?.weight||1)*100)/100
+  hint();onValue(g)
+ }
+ mode.oninput=sync
+ qty.oninput=change
+ factor.oninput=()=>{
+  const u=options[+mode.value]
+  if(!u||!factor.value||!factor.validity.valid)return
+  db.unitWeights[i+'-'+u.label]=u.weight=+factor.value
+  for(const {item,count} of pieceDefaults)if(item[0]===+i)item[1]=+(count*u.weight).toFixed(2)
+  save();change()
+ }
+ factor.onblur=()=>{factor.value=options[+mode.value]?.weight||''}
+ sync()
+ return box
+}
 function editLunch([name,items,recipe,count=1],index=-1,slot=currentSlot()){
 let draft=items.map(([i,g])=>[i,g])
-popup(esc(name)||'Nowy przepis',`<p>${esc(recipe)}</p><small>Wpisz ilości dla całego dania. Mięso zważ przed obróbką. Wpisz 0, by pominąć składnik.</small>
+popup(esc(name)||'Nowy przepis',`<p>${esc(recipe)}</p><small>Wpisz ilości dla całego dania. Miary są orientacyjne. Dotknij przelicznika, żeby go zmienić. Mięso zważ przed obróbką. Wpisz 0, by pominąć składnik.</small>
 <form id=lunchEdit>${mealPicker(slot)}<label>Nazwa<input id=recipeTitle maxlength=90 required></label><div id=lunchItems></div><div class="row"><select aria-label="Dodatkowy składnik" name=extra>${products.map(([n],i)=>`<option value="${i}">${esc(n)}</option>`).join('')}</select><button type=button id=extraBtn>+ Składnik</button></div>
 <label>Liczba równych porcji<input name=servings type=number min=1 max=100 value="${count}" required></label>
 <div class=cue id=lunchTotal aria-live=polite></div><button class=on type=submit>Zapisz jedną porcję</button><div class=fitRow><button type=button id=saveMeal>${index<0?'Zapisz przepis':'Aktualizuj przepis'}</button><button type=button id=shopMeal>+ Lista zakupów</button></div></form>`)
@@ -1183,23 +1357,28 @@ f.querySelector('#saveMeal').onclick=()=>{
 f.querySelector('#shopMeal').onclick=()=>{
  const row=recalc()
  if(!row)return msg('Podaj nazwę, ilości i liczbę porcji')
- for(const [i,g] of row[5].items)db.basket[i]={done:false,g:g+(db.basket[i]?.done?0:db.basket[i]?.g||0)}
- save();render();shopping()
+ planDish(row[0],row[5].items)
 }
 function paint(){
-lunchItems.innerHTML=draft.map(([i,g],j)=>`<label>${esc(products[i][0])}<input type=number min=0 max=50000 step=any required inputmode=decimal data-idx="${j}" value="${g}"><span>${foodUnit(i)}</span></label>`).join('')}
+lunchItems.replaceChildren(...draft.map(([i,g],j)=>{
+ const row=document.createElement('div')
+ row.className='unitIngredient'
+ row.innerHTML='<b>'+esc(products[i][0])+'</b>'
+ row.append(unitEditor(i,g,v=>{draft[j][1]=v;recalc()}))
+ return row
+}))}
 function recalc(){
 let count=+f.elements.servings.value
-let ok=title.value.trim()&&f.checkValidity()&&draft.some(([,g])=>g>0)
+let ok=title.value.trim()&&f.checkValidity()&&draft.some(([,g])=>g>0)&&draft.every(([,g])=>g<=50000)
 f.querySelector('[type=submit]').disabled=!ok
 if(!ok){lunchTotal.innerText='Uzupełnij składniki i liczbę porcji.';return}
 let row=lunchRow(title.value.trim(),draft,count)
 lunchTotal.innerHTML=`<strong>Porcja · ${row[1]} kcal</strong><br>${macros(row)}<br><small>Całość · ${nutrients(draft)[0]} kcal</small>`
 return row}
-f.oninput=e=>{let j=e.target.dataset.idx;if(j!==undefined)draft[j][1]=+e.target.value;recalc()}
+f.oninput=recalc
 extraBtn.onclick=()=>{let i=+f.elements.extra.value,j=draft.findIndex(([id])=>id===i)
 if(j<0){j=draft.push([i,0])-1;paint()}
-let input=lunchItems.querySelectorAll('input')[j];input.focus();input.select()}
+let input=lunchItems.querySelectorAll('.unitQty')[j];input.focus();input.select()}
 f.onsubmit=e=>{e.preventDefault();let x=recalc();if(x&&modal.open){modal.close();add(x,null,+f.elements.slot.value)}}
 paint();recalc()}
 function suggest(next=false){
@@ -1210,7 +1389,7 @@ const balance=macroTargets(dailyEnergy().goal).map((v,i)=>Math.max(0,round(v-tot
 hint.innerText=fit.length?'Propozycje według pozostałych kalorii i makro · '+balance[0]+' kcal · '+macros(['',...balance])+'. Dopasowanie orientacyjne.':'Brak pasującej porcji. Poniżej inspiracje przekraczające dzisiejszy cel.'
 if(fit.length)choices=fit
 offset=next?(offset+Math.min(3,choices.length-1))%choices.length:0;choices.push(...choices.splice(0,offset));moreIdeas.hidden=choices.length<=3
-ideas.innerHTML=choices.slice(0,3).map(({row,qty,r},i)=>`<div class=box><h3>${row[0]}</h3><p><strong>${row[1]} kcal</strong> · ${macros(row)}</p><p>${qty.map(([j,g])=>products[j][0]+' '+g+' g').join(' · ')}</p><p>${r}</p><button class=on onclick="editLunch([choices[${i}].name,choices[${i}].qty,choices[${i}].r],-1,1)">+ Dodaj obiad</button></div>`).join('')}
+ideas.innerHTML=choices.slice(0,3).map(({row,qty,r},i)=>`<div class=box><h3>${row[0]}</h3><p><strong>${row[1]} kcal</strong> · ${macros(row)}</p><p>${qty.map(([j,g])=>products[j][0]+' '+displayAmount(j,g)).join(' · ')}</p><p>${r}</p><button class=on onclick="editLunch([choices[${i}].name,choices[${i}].qty,choices[${i}].r],-1,1)">+ Dodaj obiad</button></div>`).join('')}
 data.push(...`Martwy ciąg rumuński|Sztanga|1|Trzymaj gryf blisko ud, lekko ugnij kolana. Cofaj biodra przy neutralnych plecach do rozciągnięcia tyłu ud. Wyprostuj biodra bez odchylania tułowia.
 Wiosłowanie na wyciągu|Wyciąg|0|Usiądź stabilnie. Prowadź łokcie wzdłuż tułowia, przyciągając uchwyt do brzucha. Powoli wyprostuj ramiona bez kołysania.
 Prostowanie nóg|Maszyna|0|Ustaw oś maszyny na wysokości kolan, wałek nad kostkami. Wyprostuj nogi bez zamachu i wróć powoli.
@@ -1432,7 +1611,7 @@ f.onsubmit=e=>{e.preventDefault();let x=f.elements,packInfo={unit:+x.basis.value
 let k=code?db.savedFoods.findIndex(t=>t.code===code):-1
 if(k<0)k=db.savedFoods.length
 db.savedFoods[k]={code,row:r,pack:packInfo};let idx=startSaved+k;products[idx]=r;save()
-if(e.submitter===x.only){modal.close();render();prod.value=idx;measure();msg('Zapisano produkt')}else{scanNote.innerText='Zapisana etykieta';portionPrompt(code,r,packInfo)}}}
+if(e.submitter===x.only){modal.close();render();prod.value=idx;rememberPortion();msg('Zapisano produkt')}else{scanNote.innerText='Zapisana etykieta';portionPrompt(code,r,packInfo)}}}
 let stream=null,camGeneration=0
 function stopCamera(){
 camGeneration++
@@ -1515,24 +1694,30 @@ let rule=[
 return rule?(unit==='ml'?5:rule[1]):0}
 function portionPrompt(code,row,pack={size:0,unit:'g'}){
 if(!row[0]||row.length!==5||row.slice(1).some((x,i)=>x===''||!Number.isFinite(x)||x<0||x>(i?100:1000)))return labelForm(code,row,pack)
-let source=scanNote.innerText,unit=pack.unit,spoon=spoonWeight(row[0],unit)
+let source=scanNote.innerText,unit=pack.unit,spoon=spoonWeight(row[0],unit),piece=unit==='g'&&pieceFor(row[0])
+const knownIndex=db.savedFoods.findIndex(t=>code?t.code===code:t.row===row)
+if(piece&&knownIndex>=0)piece[1]=db.unitWeights[(startSaved+knownIndex)+'-'+piece[0]]||piece[1]
 popup('Twoja porcja',`<h3>${esc(row[0])}</h3><p>${row[1]} kcal / 100 ${unit} · ${macros(row)}</p><small>${source.startsWith('Open')?'Open Food Facts · porównaj z etykietą.':'Zapisana etykieta'}</small>
 <form id=portionForm class=fields><div class=wide>${mealPicker()}</div>
 <label class=wide>Całe opakowanie (${unit})<input name=pack type=number min=0.01 max=100000 step=any inputmode=decimal value="${pack.size||''}" placeholder="Podaj ilość z opakowania"></label>
 <div class="wide sizes">${[.25,.5,.75,1].map((x,i)=>`<button type=button data-size="${x}">${['¼','½','¾','100%'][i]}</button>`).join('')}</div>
-<label>Miara<select name=mode><option value=pack>Opakowanie</option><option value=direct>${unit==='g'?'Gramy':'Mililitry'}</option>${spoon?'<option value=small>Łyżeczka</option><option value=large>Łyżka stołowa</option>':''}</select></label>
+<label>Miara<select name=mode><option value=pack>Opakowanie</option><option value=direct>${unit==='g'?'Gramy':'Mililitry'}</option>${piece?'<option value=piece>'+piece[0]+'</option>':''}${spoon?'<option value=small>Łyżeczka</option><option value=large>Łyżka stołowa</option>':''}</select></label>
 <label>Ilość<input type=number name=qty inputmode=decimal min=0.001 step=any max=100000 value=1 required></label>
-<small class=wide id=sizeHint></small><div class="wide cue" id=totalPreview></div><button class=on>Dodaj do dziennika</button></form>
+${piece?'<div class=wide id=pieceSize hidden>Waga jednej miary (g)<input name=pieceG type=number min=0.01 step=any required disabled inputmode=decimal value="'+piece[1]+'"></div>':''}<small class=wide id=sizeHint></small><div class="wide cue" id=totalPreview></div><button class=on>Dodaj do dziennika</button></form>
 <div class="row actions"><button id=changeLabel>Popraw etykietę</button><button onclick="scanBox(true)">Skanuj ponownie</button></div>`)
 modal.scrollTop=0
 let f=portionForm,{qty,mode,pack:full}=f.elements,buttons=f.querySelectorAll('[data-size]')
-const factor=()=>({pack:+full.value,direct:1,small:spoon,large:3*spoon})[mode.value]
+const factor=()=>({pack:+full.value,direct:1,piece:+f.elements.pieceG?.value,small:spoon,large:3*spoon})[mode.value]
 function update(){
 let isPack=mode.value==='pack',isSpoon=['small','large'].includes(mode.value)
+if(piece){
+ f.querySelector('#pieceSize').hidden=mode.value!=='piece'
+ f.elements.pieceG.disabled=mode.value!=='piece'
+}
 full.required=isPack
 buttons.forEach(b=>b.setAttribute('aria-pressed',String(isPack&&+b.dataset.size===+qty.value)))
 let g=round(+qty.value*factor()*100)/100
-sizeHint.textContent=isSpoon?'Płaska miara · ok. '+round(factor()*10)/10+' '+unit+' na sztukę. Dla dokładności użyj wagi lub miarki.':isPack?'¼ to 25% opakowania.':'Wpisz spożytą ilość w '+unit+'.'
+sizeHint.textContent=mode.value==='piece'?'Waga orientacyjna. Sprawdź gramaturę na opakowaniu.':isSpoon?'Płaska miara · ok. '+round(factor()*10)/10+' '+unit+' na sztukę. Dla dokładności użyj wagi lub miarki.':isPack?'¼ to 25% opakowania.':'Wpisz spożytą ilość w '+unit+'.'
 let valid=g>0&&g<=100000&&qty.validity.valid&&full.validity.valid
 f.querySelector('[type=submit],button.on').disabled=!valid
 if(!valid){totalPreview.innerText=isPack&&!full.value?'Podaj wielkość opakowania lub zmień miarę.':'Sprawdź wielkość porcji.';return}
@@ -1547,7 +1732,12 @@ f.onsubmit=e=>{e.preventDefault();let x=update();if(!modal.open||!x)return
 let rec=db.savedFoods.find(t=>code?t.code===code:t.row===row)
 if(!rec){rec={code,row};db.savedFoods.push(rec);products.push(row)}
 rec.pack={unit,size:+full.value};x[5]={baseName:row[0],grams:round(+qty.value*factor()*100)/100,unit}
-modal.close();add(x,startSaved+db.savedFoods.indexOf(rec),+f.elements.slot.value)}}
+const product=startSaved+db.savedFoods.indexOf(rec)
+if(mode.value==='piece'){
+ db.unitWeights[product+'-'+piece[0]]=factor()
+ x[0]=row[0]+' · '+displayAmount(product,x[5].grams)
+}
+modal.close();add(x,product,+f.elements.slot.value)}}
 db.dailyGoals??={}
 const colors=['#c2f957','#74c9ff','#ffbf69','#c09aff'],titles=['Kalorie','Białko','Tłuszcze','Węglowodany']
 let metric=0,period=7,endDate=today()
@@ -1702,6 +1892,10 @@ function checkDay(){
    modal.close()
  }
  if(page===5&&app.dataset?.workDate!==date){pauseCardio();render()}
+ if(page===2&&app.querySelector('.journal')?.dataset.date!==dayKey(date)){
+  if(dayKey(endDate)===app.querySelector('.journal')?.dataset.date)endDate=date
+  foodView=0;mealSlot=undefined;render()
+ }
  if(localStorage.formaCheckDate===date)return
  const known=db.weights[date]!=null
  const label=new Date().toLocaleDateString('pl-PL',{day:'numeric',month:'long'})
@@ -1999,7 +2193,7 @@ function burnEditor(seed={}){
  event.preventDefault()
  const kcal=preview(),date=e.dt.value,sport=+e.sport.value,min=+e.min.value
  if(!(kcal>=1&&kcal<=20000))return alert('Sprawdź dane treningu.')
- if(!previous&&burns(date).some(x=>x.sport===sport&&x.kcal===kcal&&x.min===min)&&!confirm('Taki wpis już istnieje. Dodać kolejny?'))return
+ if(burns(date).some(x=>x!==previous&&x.sport===sport&&x.kcal===kcal&&x.min===min)&&!confirm('Taki wpis już istnieje. Dodać kolejny?'))return
  if(previous&&db.runs.some(r=>r[2]===previous.id)&&(!min||sport!==1)&&!confirm('Zmiana usunie czas biegu z postępów. Kontynuować?'))return
  const id=previous?.id||'burn-'+Date.now()
  const row={...previous,id,date,sport,min,kcal,source:timed?'Szacunek':'Ręcznie',kg:timed?+e.kg.value:undefined,level:timed?+e.level.value:undefined}
@@ -2228,11 +2422,17 @@ function dashboard(){
  const weights=Object.keys(db.weights).filter(d=>d<=today()).sort(),last=weights.at(-1)
  const diff=db.weights[last]-db.weights[weights.at(-2)]
  const muscles={}
- for(const [date,,w] of db.sessions)if(w?.guided)stepsOf(w).forEach(({j},p)=>{
-  if(w.marks[p]!==1)return
-  const i=w.items[j].i,key=group(i)===5?tagsFor(i)[0]:groups[group(i)]
-  muscles[key]=Math.min(muscles[key]??Infinity,dayNum(today())-dayNum(date))
- })
+ for(const [date,,w] of db.sessions){
+  if(!w?.items||date>today())continue
+  let offset=0
+  for(const {i,s,done} of w.items){
+   const completed=w.manual?done:w.guided&&w.marks.slice(offset,offset+Number(s)).includes(1)
+   offset+=Number(s)
+   if(!completed)continue
+   const key=group(i)===5?(tagsFor(i)[0]||'Ramiona'):groups[group(i)]
+   muscles[key]=Math.min(muscles[key]??Infinity,dayNum(today())-dayNum(date))
+  }
+ }
  return `<div class="fitGrid homeFit"><section class="box fitStack"><div class=fitRow><h3>Bilans dnia</h3><strong>${round(Math.abs(goal-sum[0]))} kcal ${sum[0]>goal?'ponad cel':'do celu'}</strong></div>
  ${macroTargets(goal).map((v,i)=>`<div class=fitMeter><small>${titles[i]}</small><progress style="accent-color:${colors[i]}" max="${v}" value="${sum[i]}"></progress><b>${round(sum[i])} / ${v}${i?' g':''}</b></div>`).join('')}
  <div class=fitRow><button class=on onclick="openFood()">+ Posiłek</button><button onclick="scanBox(true)">${icon('scan-line')} Skanuj</button></div></section>
@@ -2274,12 +2474,12 @@ function foodShelf(){
  if(recent.length<6){
   const names=new Map(products.map(([name],i)=>[name,i]))
   for(const x of Object.values(db.food).flat().reverse()){
-   const i=names.get(x[0].replace(/ [0-9.,]+ (g|ml)$/,''))
+   const i=x[5]?.product??names.get(x[0].replace(/ [0-9.,]+ (g|ml)$/,''))
    if(i!==undefined&&!recent.includes(i))recent.push(i)
    if(recent.length===6)break
   }
  }
- const chips=ids=>ids.map(i=>`<button type=button onclick="findProduct('');lookup.querySelector('input').value='';prod.value=${i};rememberPortion();lookup.elements.grams.focus();lookup.elements.grams.select()">${esc(products[i][0])}</button>`).join('')
+ const chips=ids=>ids.map(i=>`<button type=button onclick="findProduct('');lookup.querySelector('input').value='';prod.value=${i};rememberPortion();lookup.querySelector('.unitQty').focus();lookup.querySelector('.unitQty').select()">${esc(products[i][0])}</button>`).join('')
  return `<details ${db.starFoods.length?'open':''}><summary>Ulubione produkty · ${db.starFoods.length}</summary><div class=fitRow>${chips(db.starFoods)||'<small>Wybierz produkt i kliknij gwiazdkę.</small>'}</div></details>
  ${recent.length?'<details open><summary>Ostatnio używane</summary><div class=fitRow>'+chips(recent)+'</div></details>':''}`
 }
@@ -2289,7 +2489,7 @@ function toggleProduct(){
  save();document.getElementById('foodShelf').innerHTML=foodShelf();measure()
 }
 function copyMenu(){
- const dates=Object.keys(db.food).filter(k=>k!==dayKey(today())&&db.food[k].length).sort((a,b)=>b.split('.').reverse().join('').localeCompare(a.split('.').reverse().join('')))
+ const dates=foodDates().filter(k=>k!==dayKey(today()))
  if(!dates.length)return popup('Kopiuj posiłki','<p>Brak posiłków z poprzednich dni.</p>')
  popup('Kopiuj posiłki',`<form id=copyForm class=fitStack><select aria-label="Dzień">${dates.map((d,i)=>'<option value='+i+'>'+esc(d)+'</option>').join('')}</select><div id=copyRows></div><button class=on>Dodaj zaznaczone na dziś</button></form>`)
  const form=document.getElementById('copyForm'),select=form.querySelector('select'),rows=()=>db.food[dates[select.value]]
@@ -2306,9 +2506,163 @@ function myKitchen(){
  popup('Moje przepisy',`<div class=fitStack><button class=on onclick="editLunch(['',[],'Dodaj produkty i ustaw gramaturę.'])">+ Nowy przepis</button>
  ${db.myMeals.map(([n,items,,count],i)=>`<div class=fitRow><button onclick="editLunch(db.myMeals[${i}],${i})">${esc(n)} · ${round(nutrients(items)[0]/count)} kcal/porcję</button><button onclick="if(confirm('Usunąć przepis?')){db.myMeals.splice(${i},1);save();render();myKitchen()}">Usuń</button></div>`).join('')}</div>`)
 }
+const pieceDefaults=[]
+// Stałe porcje w katalogu, bez modyfikacji dań zapisanych przez użytkownika.
+for(const book of [breakfasts,recipes,evening,snacks])for(const [,items] of book){
+ for(const item of items)if([11,12,27,32,42,45,46,47,55].includes(item[0])){
+  const weight=pieceFor(products[item[0]][0])[1]
+  const count=Math.max(1,round(item[1]/weight))
+  item[1]=+(count*unitList(item[0])[0].weight).toFixed(2)
+  pieceDefaults.push({item,count})
+ }
+}
+db.pantry??={}
+db.purchased??={}
+if(!db.shoppingMeals){
+ const previous=Object.entries(db.basket)
+ db.shoppingMeals=previous.length?[['Poprzednia lista',previous.map(([i,x])=>[+i,x.g])]]:[]
+ for(const [i,x] of previous)if(x.done)db.purchased[i]=x.g
+}
+function requiredItems(meals){
+ const sums={}
+ for(const [,items] of meals)for(const [i,g] of items)sums[i]=(sums[i]||0)+g
+ return sums
+}
+function available(i){
+ return db.pantry[i]===true?Infinity:(db.pantry[i]||0)+(db.purchased[i]||0)
+}
+function updateBasket(){
+ db.basket={}
+ for(const [i,need] of Object.entries(requiredItems(db.shoppingMeals))){
+  const g=+Math.max(0,need-available(i)).toFixed(2)
+  if(g)db.basket[i]={g,done:false}
+  else if(db.purchased[i])db.basket[i]={g:db.purchased[i],done:true}
+ }
+ save()
+}
+function planDish(name,items){
+ db.shoppingMeals.push([name,items.map(([i,g])=>[i,g])])
+ updateBasket();render();shopping()
+}
+function shopQuantity(i,g){
+ const u=unitList(i)[0]
+ if(!u||!['kromka','plaster','sztuka','ząbek'].includes(u.label))return g
+ return +(Math.ceil(+(g/u.weight).toFixed(8))*u.weight).toFixed(2)
+}
+function stockText(i,g,buy=true){
+ const u=unitList(i)[0]
+ const amount=buy&&shopQuantity(i,g)>g
+  ?unitCount(Math.ceil(g/u.weight),u)+' (brakuje '+g.toLocaleString('pl-PL')+' g)':displayAmount(i,g)
+ return esc(products[i][0])+' · '+amount
+}
+function fridge(){
+ popup('Co mam w lodówce?',`<div class=fitStack id=fridge>
+ <small>Zaznacz produkty, których masz pod dostatkiem. Jeśli masz mniej, wpisz ilość. Zmiany od razu aktualizują zakupy.</small>
+ <input type=search placeholder="Szukaj, np. kurczak, ryż…" aria-label="Szukaj w lodówce">
+ <div id=stockRows></div>
+ <button class=on onclick="fridgeIdeas()">Pokaż pasujące dania</button>
+ <button id=stockShop onclick="shopping()"></button></div>`)
+ const box=document.getElementById('fridge'),rows=box.querySelector('#stockRows'),search=box.querySelector('input')
+ function count(){
+  box.querySelector('#stockShop').textContent='Lista zakupów · '+Object.values(db.basket).filter(x=>!x.done).length
+ }
+ function paint(){
+  const q=norm(search.value.trim())
+  rows.innerHTML=products.map(([name],i)=>({name,i})).filter(({name})=>norm(name).includes(q))
+   .sort((a,b)=>Number(b.i in db.pantry)-Number(a.i in db.pantry)||a.name.localeCompare(b.name,'pl'))
+   .map(({name,i})=>{
+    const checked=i in db.pantry
+    return `<div class=stockRow data-stock="${i}"><label class=fitCheck><input type=checkbox ${checked?'checked':''}><span>${esc(name)}</span></label>
+    <div class=stockMeasure></div></div>`
+   }).join('')||'<p>Brak produktu w bazie składników.</p>'
+  for(const row of rows.querySelectorAll('.stockRow')){
+   const i=+row.dataset.stock,check=row.querySelector('input'),holder=row.querySelector('.stockMeasure')
+   function storeStock(v){db.pantry[i]=v??true;updateBasket();count();render()}
+   function mount(){
+    holder.replaceChildren()
+    if(check.checked)holder.append(unitEditor(i,db.pantry[i]===true?null:db.pantry[i],storeStock,true))
+   }
+   check.onchange=()=>{
+    if(check.checked)storeStock(null)
+    else{delete db.pantry[i];updateBasket();count();render()}
+    mount()
+   }
+   mount()
+  }
+  rows.scrollTop=0
+ }
+ search.oninput=paint
+ paint();count()
+}
+function fridgeIdeas(slot=-1){
+ const reserved=requiredItems(db.shoppingMeals)
+ const groups=[breakfasts,recipes,evening,snacks,db.myMeals]
+ const dishes=groups.flatMap((rows,k)=>rows.flatMap((r,index)=>{
+  if(!eligibleMeal(r))return []
+  const needs=Object.entries(requiredItems([r]))
+  const missing=[],have=[]
+  for(const [i,g] of needs){
+   const stock=Math.max(0,available(i)-(reserved[i]||0))
+   if(stock>0)have.push(esc(products[i][0]))
+   if(g-stock>.005)missing.push(stockText(i,+(g-stock).toFixed(2)))
+  }
+  return [{r,k,index,missing,have}]
+ })).sort((a,b)=>Number(!a.have.length)-Number(!b.have.length)||a.missing.length-b.missing.length||b.have.length-a.have.length)
+ popup('Pomysły z lodówki',`<div class=fitStack id=fridgeIdeas>
+ <div class=fitPair><button onclick="fridge()">Edytuj zapasy</button><button onclick="shopping()">Zakupy · ${Object.values(db.basket).filter(x=>!x.done).length}</button></div>
+ <small>Uwzględniam dietę, wykluczenia i zapasy zarezerwowane na liście zakupów. Wybierz danie, żeby dopisać brakujące składniki.</small>
+ <select aria-label="Rodzaj dania"><option value="-1">Wszystkie posiłki</option>${[...mealNames,'Moje przepisy'].map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select>
+ <input type=search placeholder="Szukaj dania…" aria-label="Szukaj dania">
+ <div class=fitStack id=dishMatches></div></div>`)
+ const box=document.getElementById('fridgeIdeas'),select=box.querySelector('select'),search=box.querySelector('input'),list=box.querySelector('#dishMatches')
+ select.value=slot
+ function refresh(){
+  const q=norm(search.value.trim())
+  list.innerHTML=dishes.map(({r:[name,items,,portions=1],k,missing,have},j)=>{
+   if((+select.value!==-1&&+select.value!==k)||!norm(name).includes(q))return ''
+   return `<section class="fitStack dishMatch"><small>${mealNames[k]||'Moje przepisy'} · ${round(nutrients(items)[0]/portions)} kcal na porcję · Liczba porcji · ${portions}</small>
+   <h3>${esc(name)}</h3>
+   ${have.length?'<small>Z zapasów · '+have.join(', ')+'</small>':''}
+   ${missing.length?'<div>Do kupienia<br>'+missing.join('<br>')+'</div>':'<strong>Masz wszystko</strong>'}
+   <div class=fitPair><button data-view="${j}">Przepis</button><button class=on data-plan="${j}">${missing.length?'Dodaj do zakupów':'Zarezerwuj składniki'}</button></div></section>`
+  }).join('')||'<p>Brak pasujących dań. Zmień filtr lub wykluczenia.</p>'
+ }
+ list.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  const {r,k,index}=dishes[b.dataset.view??b.dataset.plan]
+  if(b.hasAttribute('data-plan'))planDish(r[0],r[1])
+  else editLunch(r,k===4?index:-1,k===4?currentSlot():k)
+ }
+ box.oninput=refresh;refresh()
+}
 function shopping(){
- popup('Lista zakupów',`<p>Łączne ilości ze wszystkich dodanych przepisów.</p>${Object.entries(db.basket).map(([i,x])=>`<label class=fitCheck><input type=checkbox ${x.done?'checked':''} onchange="db.basket[${i}].done=this.checked;save();render()"><span>${esc(products[i][0])} · ${+x.g.toFixed(2)} ${foodUnit(i)}</span></label>`).join('')||'<p>Otwórz przepis i dodaj składniki do zakupów.</p>'}
- <button onclick="for(let i in db.basket)if(db.basket[i].done)delete db.basket[i];save();render();shopping()">Usuń kupione</button>`)
+ const rows=Object.entries(db.basket).sort((a,b)=>Number(a[1].done)-Number(b[1].done))
+ popup('Lista zakupów',`<div class=fitStack id=shopView>
+ <small>Sumuję składniki ze wszystkich dań i odejmuję zapasy oraz zakupy. Sztuki zaokrąglam w górę. Zaznacz kupiony produkt tylko tutaj do czasu zakończenia listy.</small>
+ <div class=fitPair><button onclick="fridge()">Lodówka</button><button onclick="fridgeIdeas()">Dodaj danie</button></div>
+ <div>${rows.map(([i,x])=>`<label class=fitCheck><input type=checkbox data-buy="${i}" ${x.done?'checked':''}><span>${stockText(i,x.g,!x.done)}</span></label>`).join('')||`<p>${db.shoppingMeals.length?'Masz wszystkie składniki.':'Wybierz danie, a lista utworzy się automatycznie.'}</p>`}</div>
+ ${db.shoppingMeals.length?`<h3>Zaplanowane dania</h3>
+ ${db.shoppingMeals.map(([name],j)=>`<div class=plannedDish><span>${esc(name)}</span><button data-remove="${j}">Usuń</button></div>`).join('')}
+ <small>Zapasy w lodówce aktualizujesz ręcznie po gotowaniu. Zakończenie listy zwolni rezerwacje i usunie oznaczenia zakupów.</small>
+ <button id=finishShop>Zakończ listę</button>`:''}</div>`)
+ const box=document.getElementById('shopView')
+ box.onchange=e=>{
+  const i=e.target.dataset.buy
+  if(e.target.checked)db.purchased[i]=(db.purchased[i]||0)+shopQuantity(i,db.basket[i].g)
+  else delete db.purchased[i]
+  updateBasket();render()
+  const bought=db.purchased[i]||0
+  e.target.nextElementSibling.innerHTML=stockText(i,db.basket[i].g,!bought)
+ }
+ box.onclick=e=>{
+  const j=e.target.dataset.remove
+  if(j!==undefined)db.shoppingMeals.splice(+j,1)
+  else if(e.target.id==='finishShop'&&confirm('Wyczyścić tę listę zakupów i zwolnić rezerwacje?'))db.shoppingMeals=[]
+  else return
+  if(!db.shoppingMeals.length)db.purchased={}
+  updateBasket();render();shopping()
+ }
 }
 function matchMeals(){
  const targets=macroTargets(dailyEnergy().goal),used=totals(log)
@@ -2317,7 +2671,7 @@ function matchMeals(){
  return recipes.filter(eligibleMeal).map(([name,items,r])=>{
   const factor=Math.min(1.75,Math.max(.75,cap/nutrients(items)[0]))
   return [1,.9,.75,.6].map(scale=>{
-   const qty=items.map(([i,g])=>[i,Math.max(1,Math.floor(g*Math.max(.5,factor*scale)))])
+   const qty=items.map(([i,g])=>[i,recipeAmount(i,g*Math.max(.5,factor*scale))])
    const vals=nutrients(qty)
    const score=vals.reduce((s,v,i)=>{
     const ideal=left[i]*cap/Math.max(1,remaining)
